@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Glimmora — GxP Compliance Command Center</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>*{box-sizing:border-box;margin:0;padding:0}html,body,#root{height:100%;overflow:hidden}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useCallback } = React;
+// Glimmora GxP Compliance Command Center - Full Interactive Prototype
+// All screens, all buttons, settings propagate live across all screens
+
+
+const C = {
+  bg:"var(--c-bg)",sb:"var(--c-sb)",sur:"var(--c-sur)",card:"var(--c-card)",card2:"var(--c-card2)",
+  b:"var(--c-b)",b2:"var(--c-b2)",
+  teal:"var(--c-teal)",teal2:"var(--c-teal2)",tdim:"var(--c-tdim)",tglow:"var(--c-tglow)",
+  blue:"var(--c-blue)",bdim:"var(--c-bdim)",
+  amb:"var(--c-amb)",adim:"var(--c-adim)",
+  red:"var(--c-red)",rdim:"var(--c-rdim)",
+  grn:"var(--c-grn)",gdim:"var(--c-gdim)",
+  pur:"var(--c-pur)",pdim:"var(--c-pdim)",
+  t1:"var(--c-t1)",t2:"var(--c-t2)",t3:"var(--c-t3)",
+};
+
+const initial = {
+  env:"UAT", site:"Site B — Biologics", siteTag:"EU GMP Annex 1",
+  userName:"Sarah Chen", userRole:"Head of QA", userInitials:"SC",
+  fw:{ cfr210:true,cfr211:true,part11:true,annex11:true,annex15:true,annex1:true,ichq9:true,ichq10:true,who:true,gamp5:false,mhra:true },
+  agi:{ monitoring:true,risk:true,readiness:true,drift:true },
+  hitl:[
+    {id:1,title:"Escalate CAPA-025 to Director",sub:"AGI flagged overdue — QA Manager approval needed",icon:"⚡",done:false,green:false},
+    {id:2,title:"Send Training Reminder — 4 Staff",sub:"Automated communication — Manager approval required",icon:"📋",done:false,green:false},
+    {id:3,title:"Evidence Kit Completeness Check",sub:"87% assembled — 3 documents need QA verification",icon:"🔍",done:false,green:true},
+  ],
+  findings:[
+    {id:"F-2025-001",area:"QC Lab",req:"Annex 11 §7.1 — Audit Trail Completeness",sev:"cr",status:"op",owner:"J. Park",due:"Apr 12",dueOver:true,ev:"pa",areaKey:"lab",fwKey:"annex11"},
+    {id:"F-2025-002",area:"IT Systems",req:"21 CFR Part 11 §11.10(e) — RBAC Controls",sev:"cr",status:"pd",owner:"M. Torres",due:"Apr 18",dueOver:true,ev:"nv",areaKey:"it",fwKey:"part11"},
+    {id:"F-2025-003",area:"Manufacturing",req:"21 CFR 211.22 — QU Responsibilities",sev:"mj",status:"op",owner:"A. Singh",due:"Apr 25",dueOver:false,ev:"va",areaKey:"mfg",fwKey:"cfr211"},
+    {id:"F-2025-004",area:"QC Lab",req:"ICH Q9 — Risk Assessment Documentation",sev:"mj",status:"op",owner:"S. Chen",due:"Apr 28",dueOver:false,ev:"pa",areaKey:"lab",fwKey:"ichq9"},
+    {id:"F-2025-005",area:"Warehouse",req:"Annex 15 §2.3 — Qualification Records",sev:"mn",status:"cl",owner:"R. Kumar",due:"Mar 30",dueOver:false,ev:"va",areaKey:"mfg",fwKey:"annex15"},
+    {id:"F-2025-006",area:"IT Systems",req:"Annex 11 §5 — Computerised System Validation",sev:"cr",status:"pd",owner:"M. Torres",due:"May 5",dueOver:false,ev:"nv",areaKey:"it",fwKey:"annex11"},
+    {id:"F-2025-007",area:"IT Systems",req:"21 CFR Part 11 §11.10(k) — Audit Trail Review",sev:"mj",status:"op",owner:"DI Lead",due:"Apr 20",dueOver:false,ev:"pa",areaKey:"it",fwKey:"part11"},
+  ],
+  capas:[
+    {id:"CAPA-025",src:"FDA 483",desc:"Audit trail review procedure — LIMS system",risk:"hi",owner:"J. Park",due:"Apr 10",dueOver:true,status:"ov",eff:"May 10",cat:"overdue"},
+    {id:"CAPA-026",src:"Internal Audit",desc:"RBAC access controls — QMS platform",risk:"hi",owner:"M. Torres",due:"Apr 12",dueOver:true,status:"ov",eff:"May 12",cat:"overdue"},
+    {id:"CAPA-027",src:"Deviation",desc:"Recurring OOS events — Dissolution testing method",risk:"me",owner:"P. Lee",due:"Apr 22",dueOver:false,status:"op",eff:"May 22",cat:"open"},
+    {id:"CAPA-028",src:"Complaint",desc:"Incorrect labelling — Product Family 4B",risk:"me",owner:"S. Chen",due:"Apr 28",dueOver:false,status:"op",eff:"Jun 5",cat:"open"},
+    {id:"CAPA-029",src:"Management Review",desc:"Training delinquency in Aseptic technique",risk:"lo",owner:"HR Team",due:"May 5",dueOver:false,status:"pd",eff:"Jun 5",cat:"open"},
+    {id:"CAPA-024",src:"EMA Inspection",desc:"Batch record completeness — API process",risk:"hi",owner:"A. Singh",due:"Mar 28",dueOver:false,status:"cl",eff:"Due May 28",cat:"closed"},
+  ],
+  systems:[
+    {name:"LIMS-02 (LabVantage)",type:"LIMS",gxp:"Direct — Batch Release",p11:"cr",p11l:"Gaps Found",risk:"hi",val:"pa",actions:4,flt:"lims"},
+    {name:"QMS-01 (Veeva Vault)",type:"QMS",gxp:"Direct — QMS Records",p11:"cl",p11l:"Compliant",risk:"me",val:"va",actions:1,flt:"qms"},
+    {name:"ERP-01 (SAP GxP)",type:"ERP",gxp:"Indirect — Procurement",p11:"mj",p11l:"Partial",risk:"hi",val:"pa",actions:3,flt:"erp"},
+    {name:"MES-01 (Siemens)",type:"MES",gxp:"Direct — Batch Records",p11:"cr",p11l:"Gaps Found",risk:"hi",val:"nv",actions:7,flt:"mes"},
+    {name:"CDS-01 (Empower)",type:"CDS",gxp:"Direct — Lab Data",p11:"mj",p11l:"Partial",risk:"hi",val:"va",actions:2,flt:"lims"},
+    {name:"LMS-01 (Cornerstone)",type:"LMS",gxp:"Indirect — Training",p11:"cl",p11l:"Compliant",risk:"lo",val:"va",actions:0,flt:"qms"},
+    {name:"eDMS-01 (OpenText)",type:"eDMS",gxp:"Direct — Controlled Docs",p11:"cl",p11l:"Compliant",risk:"me",val:"va",actions:1,flt:"qms"},
+  ],
+};
+
+const SCREENS=["Login","Dashboard","Inspection Readiness","Gap Assessment","QMS & CAPA","CSV/CSA Systems","AGI Console","Evidence","483/WL Support","Governance","Settings"];
+const SEV_LABEL={cr:"Critical",mj:"Major",mn:"Minor"};
+const STATUS_LABEL={op:"In Progress",pd:"Not Started",cl:"Closed",ov:"Overdue"};
+const RISK_LABEL={hi:"High",me:"Med",lo:"Low"};
+const VAL_LABEL={va:"Validated",pa:"Partial",nv:"Not Validated"};
+const FW_NAMES={cfr211:"21 CFR 211",part11:"21 CFR Part 11",annex11:"EU GMP Annex 11",annex15:"Annex 15",ichq9:"ICH Q9",cfr210:"21 CFR 210",ichq10:"ICH Q10",who:"WHO GMP",gamp5:"GAMP 5",mhra:"MHRA DI"};
+
+function Badge({cls,children}){
+  const map={cr:[C.rdim,C.red],mj:[C.adim,C.amb],mn:[C.bdim,C.blue],cl:[C.gdim,C.grn],op:[C.tdim,C.teal],ov:[C.rdim,C.red],pd:["rgba(255,255,255,.06)",C.t2],hi:[C.rdim,C.red],me:[C.adim,C.amb],lo:[C.gdim,C.grn],va:[C.gdim,C.grn],pa:[C.adim,C.amb],nv:[C.rdim,C.red]};
+  const [bg,col]=map[cls]||["rgba(255,255,255,.06)",C.t2];
+  return <span style={{display:"inline-flex",alignItems:"center",gap:3,fontSize:10,fontWeight:700,padding:"3px 8px",borderRadius:20,background:bg,color:col,whiteSpace:"nowrap"}}>{children}</span>;
+}
+
+function Btn({children,pr,sm,danger,success,onClick,style={}}){
+  const [hov,setHov]=useState(false);
+  const base={display:"inline-flex",alignItems:"center",gap:5,fontFamily:"'DM Sans',sans-serif",fontSize:sm?11:12,fontWeight:700,padding:sm?"5px 10px":"7px 13px",borderRadius:sm?6:8,border:`1px solid ${C.b}`,background:C.card,color:C.t2,cursor:"pointer",whiteSpace:"nowrap",transition:"all .12s",...style};
+  const active=pr?{background:C.teal,color:"#040810",borderColor:C.teal}:danger?{background:C.rdim,borderColor:C.red,color:C.red}:success?{background:C.gdim,borderColor:C.grn,color:C.grn}:{};
+  const hover=hov&&!pr?{borderColor:C.teal,color:C.t1}:{};
+  return <button style={{...base,...active,...hover}} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)} onClick={onClick}>{children}</button>;
+}
+
+function Toggle({on,onChange}){
+  return <div onClick={onChange} style={{width:38,height:21,background:on?C.teal:C.b,borderRadius:12,position:"relative",cursor:"pointer",transition:"background .2s",flexShrink:0}}>
+    <div style={{position:"absolute",top:3,left:3,width:15,height:15,background:"white",borderRadius:"50%",transition:"transform .2s",transform:on?"translateX(17px)":"none",boxShadow:"0 1px 4px rgba(0,0,0,.3)"}}/>
+  </div>;
+}
+
+function PBar({pct,col="teal",h=5}){
+  const cols={teal:C.teal,red:C.red,amber:C.amb,blue:C.blue,green:C.grn};
+  return <div style={{height:h,background:C.b,borderRadius:3,overflow:"hidden"}}>
+    <div style={{height:"100%",width:`${pct}%`,background:cols[col]||C.teal,borderRadius:3,transition:"width .4s ease"}}/>
+  </div>;
+}
+
+function Card({children,style={}}){
+  return <div style={{background:C.card,border:`1px solid ${C.b}`,borderRadius:16,overflow:"hidden",...style}}>{children}</div>;
+}
+
+function CardH({dot="teal",title,children,style={}}){
+  const dotCols={teal:C.teal,blue:C.blue,amber:C.amb,red:C.red,purple:C.pur,green:C.grn};
+  return <div style={{padding:"12px 17px",borderBottom:`1px solid ${C.b}`,display:"flex",alignItems:"center",gap:9,background:"rgba(255,255,255,.02)",...style}}>
+    <div style={{width:8,height:8,borderRadius:"50%",background:dotCols[dot]||C.teal,boxShadow:`0 0 7px ${dotCols[dot]||C.teal}`,flexShrink:0}}/>
+    <span style={{fontSize:13,fontWeight:700,color:C.t1}}>{title}</span>
+    {children}
+  </div>;
+}
+
+function Tabs({tabs,active,onChange}){
+  return <div style={{display:"flex",borderBottom:`1px solid ${C.b}`,marginBottom:16,gap:2}}>
+    {tabs.map(t=><div key={t.id} onClick={()=>onChange(t.id)} style={{fontSize:12,fontWeight:active===t.id?700:500,color:active===t.id?C.teal:C.t3,padding:"8px 15px",cursor:"pointer",borderBottom:`2px solid ${active===t.id?C.teal:"transparent"}`,marginBottom:-1,transition:"all .12s"}}>{t.label}</div>)}
+  </div>;
+}
+
+function FChip({children,active,onClick}){
+  return <div onClick={onClick} style={{fontSize:11,fontWeight:500,padding:"4px 11px",borderRadius:20,border:`1px solid ${active?C.teal:C.b}`,color:active?C.teal:C.t3,background:active?C.tdim:"transparent",cursor:"pointer",transition:"all .12s",whiteSpace:"nowrap"}}>{children}</div>;
+}
+
+function DT({cols,rows}){
+  return <table style={{width:"100%",borderCollapse:"collapse"}}>
+    <thead><tr>{cols.map((c,i)=><th key={i} style={{fontSize:10,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",color:C.t3,padding:"9px 13px",textAlign:"left",borderBottom:`1px solid ${C.b}`,whiteSpace:"nowrap"}}>{c}</th>)}</tr></thead>
+    <tbody>{rows}</tbody>
+  </table>;
+}
+
+function DTR({cells,onClick,style={}}){
+  const [hov,setHov]=useState(false);
+  return <tr onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)} onClick={onClick} style={{background:hov?"rgba(255,255,255,.025)":"transparent",cursor:onClick?"pointer":"default",...style}}>
+    {cells.map((c,i)=><td key={i} style={{fontSize:12,color:C.t2,padding:"10px 13px",borderBottom:"1px solid rgba(255,255,255,.025)"}}>{c}</td>)}
+  </tr>;
+}
+
+function KpiCard({label,value,delta,deltaUp,color="teal",pct}){
+  const cols={teal:C.teal,blue:C.blue,amber:C.amb,red:C.red,green:C.grn};
+  const col=cols[color]||C.teal;
+  const dimCols={teal:C.tdim,blue:C.bdim,amber:C.adim,red:C.rdim,green:C.gdim};
+  return <div style={{background:C.card,border:`1px solid ${C.b}`,borderRadius:16,padding:"15px 16px",position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",bottom:0,left:0,right:0,height:2,background:`linear-gradient(90deg,${col},transparent)`}}/>
+    <div style={{fontSize:10.5,color:C.t3,fontWeight:600,textTransform:"uppercase",letterSpacing:.5,marginBottom:4}}>{label}</div>
+    <div style={{fontSize:26,fontWeight:700,fontFamily:"'DM Serif Display',serif",letterSpacing:-.5,lineHeight:1,marginBottom:5,color:col}}>{value}</div>
+    {delta&&<div style={{fontSize:10.5,color:deltaUp?C.grn:deltaUp===false?C.red:C.t3,display:"flex",alignItems:"center",gap:3}}>{delta}</div>}
+    {pct!=null&&<PBar pct={pct} col={color} h={4}/>}
+  </div>;
+}
+
+function AgiRail({state,toast,goto}){
+  const active=state.agi.monitoring;
+  return <div className="agi-rail" style={{width:272,background:C.sb,borderLeft:`1px solid ${C.b}`,display:"flex",flexDirection:"column",flexShrink:0,overflowY:"auto"}}>
+    <div style={{padding:"12px 14px",borderBottom:`1px solid ${C.b}`,display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
+      <div style={{width:8,height:8,borderRadius:"50%",background:active?C.teal:C.t3,animation:active?"pulse 2s infinite":"none",boxShadow:active?`0 0 8px ${C.teal}`:"none"}}/>
+      <span style={{fontSize:12,fontWeight:700,color:C.t1}}>AGI Insights</span>
+      <span style={{fontSize:10,color:C.t3,marginLeft:"auto"}}>{active?"Live":"Paused"}</span>
+    </div>
+    {!active&&<AgiInsight type="dis" title="Monitoring Disabled" text="Re-enable Compliance Monitoring in Settings → AGI Policy to resume automated alerts.">
+      <Btn sm onClick={()=>goto(10)}>Go to Settings</Btn>
+    </AgiInsight>}
+    {active&&<>
+      <AgiInsight type="risk" title="⚠ Risk Alert" text="Audit trail gap in LIMS-02 — 47 days since last review. 3 related deviations open.">
+        <Btn sm pr onClick={()=>goto(3)}>Review</Btn>
+        <Btn sm onClick={()=>toast("Alert dismissed","⚠️","a")}>Dismiss</Btn>
+      </AgiInsight>
+      <AgiInsight type="warn" title="⚡ CAPA Alert" text="CAPA-025 effectiveness check is 9 days overdue. Owner: J. Park. Recurrence risk: High.">
+        <Btn sm pr onClick={()=>goto(4)}>Escalate</Btn>
+      </AgiInsight>
+      {state.agi.readiness&&<AgiInsight type="info" title="🎯 Readiness" text="Evidence kit 87% complete. 3 documents missing for Manufacturing walkthrough pack.">
+        <Btn sm pr onClick={()=>goto(7)}>Build Kit</Btn>
+      </AgiInsight>}
+      {!state.agi.readiness&&<AgiInsight type="dis" title="🎯 Readiness Orchestration" text="Disabled in AGI Policy settings."/>}
+      <AgiInsight type="info" title="💡 Training" text="4 QA staff have overdue modules. Inspection in 18 days. Priority scheduling recommended.">
+        <Btn sm pr onClick={()=>goto(2)}>Schedule</Btn>
+      </AgiInsight>
+    </>}
+  </div>;
+}
+
+function AgiInsight({type,title,text,children}){
+  const cols={risk:C.red,warn:C.amb,info:C.teal,dis:C.t3};
+  const col=cols[type]||C.teal;
+  return <div style={{margin:10,background:C.card,border:`1px solid ${C.b}`,borderRadius:10,padding:11,position:"relative",overflow:"hidden",opacity:type==="dis"?.45:1}}>
+    <div style={{position:"absolute",left:0,top:0,bottom:0,width:3,background:col}}/>
+    <div style={{fontSize:9.5,fontWeight:700,letterSpacing:.7,textTransform:"uppercase",color:col,marginBottom:4}}>{title}</div>
+    <div style={{fontSize:11.5,lineHeight:1.5,color:C.t2}}>{text}</div>
+    {children&&<div style={{display:"flex",gap:5,marginTop:8}}>{children}</div>}
+  </div>;
+}
+
+function Sidebar({active,state,goto,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const items=[
+    [1,"📊","Dashboard"],
+    [2,"🔍","Inspection Readiness","3","a"],
+    [3,"⚠️","Gap Assessment","12",""],
+    [4,"🔄","QMS & CAPA","5",""],
+    [5,"💻","CSV/CSA","",""],
+    [6,"🤖","AGI Console",state.hitl.filter(h=>!h.done).length.toString(),"t"],
+    [7,"📁","Evidence","",""],
+    [8,"📋","483/WL","",""],
+    [9,"📈","Governance","",""],
+    [10,"⚙️","Settings","",""],
+  ];
+  return <div className={`sidebar${sidebarOpen?" sb-open":""}`} style={{width:230,background:C.sb,borderRight:`1px solid ${C.b}`,display:"flex",flexDirection:"column",flexShrink:0,overflowY:"auto",height:"100%"}}>
+    {/* Brand + mobile close */}
+    <div style={{padding:"16px 16px 12px",borderBottom:`1px solid ${C.b}`,display:"flex",alignItems:"center",gap:9,flexShrink:0}}>
+      <div style={{width:34,height:34,background:`linear-gradient(135deg,${C.teal},${C.teal2})`,borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,boxShadow:`0 4px 12px ${C.tglow}`,flexShrink:0}}>🛡️</div>
+      <div style={{flex:1}}><div style={{fontSize:14,fontWeight:700,color:C.t1}}>Glimmora</div><div style={{fontSize:9.5,color:C.t3,letterSpacing:.4}}>GxP COMMAND CENTER</div></div>
+      <div className="mobile-only" onClick={()=>setSidebarOpen&&setSidebarOpen(false)} style={{width:28,height:28,borderRadius:7,background:C.sur,border:`1px solid ${C.b}`,display:"none",alignItems:"center",justifyContent:"center",cursor:"pointer",color:C.t3,fontSize:18,flexShrink:0}}>×</div>
+    </div>
+    {/* Site pill */}
+    <div onClick={()=>{goto(10);setSidebarOpen&&setSidebarOpen(false);}} style={{margin:"10px 10px 4px",background:C.card,border:`1px solid ${C.b}`,borderRadius:9,padding:"8px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer",flexShrink:0}}>
+      <div><div style={{fontSize:11.5,fontWeight:700,color:C.t1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:140}}>{state.site}</div><div style={{fontSize:9.5,color:C.t3}}>{state.siteTag}</div></div>
+      <span style={{color:C.t3,fontSize:11}}>⌄</span>
+    </div>
+    <div style={{fontSize:9.5,fontWeight:700,letterSpacing:1,textTransform:"uppercase",color:C.t3,padding:"10px 16px 4px"}}>Core</div>
+    {items.slice(0,2).map(([si,ic,lbl,badge,bc])=><NavItem key={si} icon={ic} label={lbl} badge={badge} badgeCls={bc} active={active===si} onClick={()=>{goto(si);setSidebarOpen&&setSidebarOpen(false);}}/>)}
+    <div style={{fontSize:9.5,fontWeight:700,letterSpacing:1,textTransform:"uppercase",color:C.t3,padding:"10px 16px 4px"}}>Quality</div>
+    {items.slice(2,5).map(([si,ic,lbl,badge,bc])=><NavItem key={si} icon={ic} label={lbl} badge={badge} badgeCls={bc} active={active===si} onClick={()=>{goto(si);setSidebarOpen&&setSidebarOpen(false);}}/>)}
+    <div style={{fontSize:9.5,fontWeight:700,letterSpacing:1,textTransform:"uppercase",color:C.t3,padding:"10px 16px 4px"}}>Intelligence</div>
+    {items.slice(5,9).map(([si,ic,lbl,badge,bc])=><NavItem key={si} icon={ic} label={lbl} badge={badge} badgeCls={bc} active={active===si} onClick={()=>{goto(si);setSidebarOpen&&setSidebarOpen(false);}}/>)}
+    <div style={{flex:1}}/>
+    <NavItem icon="⚙️" label="Settings" active={active===10} onClick={()=>{goto(10);setSidebarOpen&&setSidebarOpen(false);}}/>
+    {/* Bottom: user + theme toggle */}
+    <div style={{borderTop:`1px solid ${C.b}`,padding:"10px 12px",display:"flex",alignItems:"center",gap:8}}>
+      <div style={{width:30,height:30,borderRadius:"50%",background:"linear-gradient(135deg,#9B6CF5,#3D8EF0)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:"white",flexShrink:0}}>{state.userInitials}</div>
+      <div style={{flex:1,minWidth:0}}><div style={{fontSize:11.5,fontWeight:600,color:C.t2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{state.userName}</div><div style={{fontSize:10,color:C.t3}}>{state.userRole}</div></div>
+      <div onClick={toggleTheme} title={isDark?"Switch to Light Mode":"Switch to Dark Mode"} style={{width:30,height:30,borderRadius:8,background:C.card,border:`1px solid ${C.b}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:15,flexShrink:0,transition:"all .15s"}}>{isDark?"☀️":"🌙"}</div>
+    </div>
+  </div>;
+}
+
+function NavItem({icon,label,badge,badgeCls,active,onClick}){
+  const [hov,setHov]=useState(false);
+  const badgeCol={a:[C.adim,C.amb],t:[C.tdim,C.teal],"":null};
+  const bc=badgeCls?badgeCol[badgeCls]||[C.rdim,C.red]:null;
+  return <div onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)} onClick={onClick}
+    style={{display:"flex",alignItems:"center",gap:8,padding:"6px 12px",margin:"1px 7px",borderRadius:8,cursor:"pointer",background:active?C.tdim:hov?"rgba(125,125,125,.07)":"transparent",position:"relative",transition:"background .1s"}}>
+    {active&&<div style={{position:"absolute",left:-7,top:4,bottom:4,width:3,background:C.teal,borderRadius:"0 3px 3px 0"}}/>}
+    <div style={{width:27,height:27,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,background:active?C.tdim:"rgba(125,125,125,.06)"}}>{icon}</div>
+    <span style={{fontSize:12,fontWeight:active?700:500,color:active?C.teal:C.t2,flex:1}}>{label}</span>
+    {badge&&badge!=="0"&&bc&&<span style={{fontSize:9.5,fontWeight:700,padding:"1px 6px",borderRadius:20,background:bc[0],color:bc[1]}}>{badge}</span>}
+  </div>;
+}
+
+function AppHeader({title,children,setSidebarOpen}){
+  return <div style={{height:52,background:C.sur,borderBottom:`1px solid ${C.b}`,display:"flex",alignItems:"center",padding:"0 16px",gap:10,flexShrink:0}}>
+    {/* Hamburger — mobile only */}
+    <div className="hamburger" onClick={()=>setSidebarOpen&&setSidebarOpen(true)} style={{display:"none",width:34,height:34,alignItems:"center",justifyContent:"center",borderRadius:8,background:C.card,border:`1px solid ${C.b}`,cursor:"pointer",fontSize:16,flexShrink:0}}>☰</div>
+    <span style={{fontSize:15,fontWeight:700,color:C.t1,letterSpacing:-.2}}>{title}</span>
+    <div style={{flex:1}}/>
+    {children}
+  </div>;
+}
+
+// ── SCREEN 0: LOGIN ─────────────────────────────────────
+const SITES=[
+  {id:"siteB",n:"Site B — Biologics",tag:"EU GMP Annex 1",region:"Amsterdam, NL",risk:"me",riskL:"Medium Risk",frameworks:["EU GMP Annex 1","EU GMP Annex 11","Annex 15","ICH Q9"],bs:[["mj","2 Major"],["mn","5 Minor"]],users:14,systems:7,readiness:71},
+  {id:"siteA",n:"Site A — Oral Solids",tag:"21 CFR 210/211",region:"New Jersey, USA",risk:"hi",riskL:"High Risk",frameworks:["21 CFR 210","21 CFR 211","21 CFR Part 11","ICH Q10"],bs:[["cr","3 Critical"],["mj","7 Major"]],users:22,systems:11,readiness:54},
+  {id:"siteC",n:"Site C — API Synthesis",tag:"WHO GMP",region:"Hyderabad, IN",risk:"lo",riskL:"Low Risk",frameworks:["WHO GMP","ICH Q9","GAMP 5"],bs:[["mn","2 Minor"]],users:9,systems:5,readiness:83},
+  {id:"siteD",n:"Site D — Clinical Supply",tag:"EU GMP / FDA",region:"Zurich, CH",risk:"me",riskL:"Medium Risk",frameworks:["EU GMP Annex 13","21 CFR Part 11","ICH Q10"],bs:[["mj","1 Major"]],users:6,systems:4,readiness:79},
+];
+
+function SitePickerModal({onSelect,defaultSite}){
+  const [sel,setSel]=useState(defaultSite||"siteB");
+  const site=SITES.find(s=>s.id===sel);
+  const riskCol={hi:C.red,me:C.amb,lo:C.grn};
+  return <div style={{position:"absolute",inset:0,background:"rgba(4,8,16,.82)",backdropFilter:"blur(6px)",zIndex:50,display:"flex",alignItems:"center",justifyContent:"center",padding:32}}>
+    <div style={{width:700,background:C.card,border:`1px solid ${C.b}`,borderRadius:22,overflow:"hidden",boxShadow:"0 40px 100px rgba(0,0,0,.8)",animation:"modalIn .25s cubic-bezier(.34,1.36,.64,1)"}}>
+      <style>{`@keyframes modalIn{from{opacity:0;transform:scale(.92) translateY(16px)}to{opacity:1;transform:none}}`}</style>
+      <div style={{padding:"22px 26px",borderBottom:`1px solid ${C.b}`,display:"flex",alignItems:"center",gap:12}}>
+        <div style={{width:38,height:38,background:`linear-gradient(135deg,${C.teal},${C.teal2})`,borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>🛡️</div>
+        <div><div style={{fontSize:16,fontWeight:700,color:C.t1}}>Select Your Site</div><div style={{fontSize:11.5,color:C.t3}}>Choose the facility you are accessing for this session</div></div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:0}}>
+        <div style={{borderRight:`1px solid ${C.b}`,padding:18,display:"flex",flexDirection:"column",gap:9}}>
+          {SITES.map(s=>{
+            const rc=riskCol[s.risk];
+            const isSel=sel===s.id;
+            return <div key={s.id} onClick={()=>setSel(s.id)} style={{background:isSel?C.tdim:C.sur,border:`1.5px solid ${isSel?C.teal:C.b}`,borderRadius:12,padding:"12px 14px",cursor:"pointer",transition:"all .12s",position:"relative",overflow:"hidden"}}>
+              {isSel&&<div style={{position:"absolute",left:0,top:0,bottom:0,width:3,background:C.teal}}/>}
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:5}}>
+                <span style={{fontSize:13,fontWeight:700,color:isSel?C.teal:C.t1}}>{s.n}</span>
+                <span style={{fontSize:9.5,fontWeight:700,padding:"2px 8px",borderRadius:20,background:isSel?C.tdim:`${rc}22`,color:rc,border:`1px solid ${rc}44`}}>{s.riskL}</span>
+              </div>
+              <div style={{fontSize:11,color:C.t3,marginBottom:6}}>{s.tag} · {s.region}</div>
+              <div style={{display:"flex",gap:5}}>{s.bs.map(([cls,lbl],j)=><Badge key={j} cls={cls}>{lbl}</Badge>)}</div>
+            </div>;
+          })}
+        </div>
+        {site&&<div style={{padding:22}}>
+          <div style={{fontSize:12,fontWeight:700,color:C.teal,marginBottom:14,textTransform:"uppercase",letterSpacing:.6}}>Site Details</div>
+          <div style={{fontSize:20,fontWeight:700,fontFamily:"'DM Serif Display',serif",color:C.t1,marginBottom:3}}>{site.n}</div>
+          <div style={{fontSize:12,color:C.t3,marginBottom:18}}>{site.tag} · {site.region}</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:18}}>
+            {[{l:"Readiness Score",v:`${site.readiness}%`,col:site.readiness>=80?C.grn:site.readiness>=65?C.amb:C.red},{l:"Active Users",v:site.users,col:C.blue},{l:"GxP Systems",v:site.systems,col:C.pur},{l:"Risk Level",v:site.riskL,col:riskCol[site.risk]}].map(m=>(
+              <div key={m.l} style={{background:C.sur,border:`1px solid ${C.b}`,borderRadius:9,padding:"10px 12px"}}>
+                <div style={{fontSize:10,color:C.t3,textTransform:"uppercase",letterSpacing:.5,marginBottom:3}}>{m.l}</div>
+                <div style={{fontSize:15,fontWeight:700,color:m.col}}>{m.v}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{marginBottom:20}}>
+            <div style={{fontSize:11,fontWeight:700,color:C.t2,marginBottom:8}}>Active Regulatory Frameworks</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+              {site.frameworks.map(fw=><span key={fw} style={{fontSize:10.5,padding:"3px 10px",borderRadius:20,background:C.tdim,color:C.teal,border:`1px solid rgba(0,212,177,.2)`}}>{fw}</span>)}
+            </div>
+          </div>
+          <button onClick={()=>onSelect(site)} style={{width:"100%",height:44,background:`linear-gradient(135deg,${C.teal},${C.teal2})`,border:"none",borderRadius:11,fontFamily:"'DM Sans',sans-serif",fontSize:13,fontWeight:700,color:"#040810",cursor:"pointer",boxShadow:`0 4px 18px ${C.tglow}`,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+            Enter {site.n.split("—")[0].trim()} →
+          </button>
+        </div>}
+      </div>
+    </div>
+  </div>;
+}
+
+function LoginScreen({state,update,goto,toast,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [showSitePicker,setShowSitePicker]=useState(false);
+  const [chosenSite,setChosenSite]=useState(null);
+
+  const handleSignIn=()=>setShowSitePicker(true);
+
+  const handleSiteSelect=(site)=>{
+    const siteMap={
+      siteB:{site:"Site B — Biologics",siteTag:"EU GMP Annex 1"},
+      siteA:{site:"Site A — Oral Solids",siteTag:"21 CFR 210/211"},
+      siteC:{site:"Site C — API Synthesis",siteTag:"WHO GMP"},
+      siteD:{site:"Site D — Clinical Supply",siteTag:"EU GMP / FDA"},
+    };
+    update({...siteMap[site.id],env:"UAT"});
+    toast("Signed in successfully","🛡️","t","Welcome back, "+state.userName+". Session started for "+site.n+".");
+    goto(1);
+  };
+
+  return <div style={{flex:1,background:`linear-gradient(135deg,#050A16,#0A1628,#071420)`,display:"flex",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden",minHeight:"100%"}}>
+    <style>{`@keyframes floatIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}`}</style>
+    {[{w:600,h:600,t:-160,l:-200,op:.4},{w:400,h:400,b:-80,r:-120,op:.3},{w:200,h:200,t:80,r:60,op:.2}].map((p,i)=>(
+      <div key={i} style={{position:"absolute",width:p.w,height:p.h,top:p.t,left:p.l,bottom:p.b,right:p.r,borderRadius:"50%",border:"1px solid rgba(0,212,177,.07)",opacity:p.op}}/>
+    ))}
+    <div style={{position:"absolute",top:"30%",left:"50%",transform:"translateX(-50%)",width:500,height:500,background:"radial-gradient(circle,rgba(0,212,177,.05),transparent 65%)",pointerEvents:"none"}}/>
+
+    <div style={{animation:"floatIn .5s ease-out",position:"relative",zIndex:2}}>
+      <div style={{width:420,background:C.card,border:`1px solid ${C.b}`,borderRadius:22,padding:"38px 36px",boxShadow:"0 32px 90px rgba(0,0,0,.65), 0 0 0 1px rgba(0,212,177,.07)"}}>
+        <div style={{textAlign:"center",marginBottom:28}}>
+          <div style={{width:56,height:56,background:`linear-gradient(135deg,${C.teal},${C.teal2})`,borderRadius:16,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:24,boxShadow:`0 8px 28px ${C.tglow}`,marginBottom:14}}>🛡️</div>
+          <div style={{fontFamily:"'DM Serif Display',serif",fontSize:26,color:C.t1,display:"block",marginBottom:4}}>Glimmora</div>
+          <div style={{fontSize:11.5,color:C.t3,display:"block"}}>GxP Compliance Command Center</div>
+        </div>
+
+        <div style={{marginBottom:16}}>
+          <label style={{fontSize:11,fontWeight:700,color:C.t2,marginBottom:6,display:"block",textTransform:"uppercase",letterSpacing:.5}}>Email Address</label>
+          <input defaultValue={state.userName.toLowerCase().replace(" ",".")+"@biopharma.com"} style={{width:"100%",height:42,background:C.sur,border:`1px solid ${C.b}`,borderRadius:9,color:C.t1,padding:"0 14px",fontFamily:"'DM Sans',sans-serif",fontSize:13,outline:"none"}}/>
+        </div>
+        <div style={{marginBottom:22}}>
+          <label style={{fontSize:11,fontWeight:700,color:C.t2,marginBottom:6,display:"block",textTransform:"uppercase",letterSpacing:.5}}>Password</label>
+          <input type="password" defaultValue="••••••••••" style={{width:"100%",height:42,background:C.sur,border:`1px solid ${C.b}`,borderRadius:9,color:C.t1,padding:"0 14px",fontFamily:"'DM Sans',sans-serif",fontSize:13,outline:"none"}}/>
+        </div>
+
+        <button onClick={handleSignIn} style={{width:"100%",height:46,background:`linear-gradient(135deg,${C.teal},${C.teal2})`,border:"none",borderRadius:11,fontFamily:"'DM Sans',sans-serif",fontSize:14,fontWeight:700,color:"#040810",cursor:"pointer",boxShadow:`0 6px 20px ${C.tglow}`,marginBottom:10,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+          Sign In → Select Site
+        </button>
+        <button onClick={handleSignIn} style={{width:"100%",height:42,background:C.sur,border:`1px solid ${C.b}`,borderRadius:10,fontFamily:"'DM Sans',sans-serif",fontSize:12.5,fontWeight:500,color:C.t2,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+          🔐 Sign in with SSO (Azure AD / Okta)
+        </button>
+        <div style={{textAlign:"center",fontSize:10,color:C.t3,marginTop:18,lineHeight:1.7}}>
+          By signing in you agree to our Terms and Data Processing Agreement.<br/>All sessions are audit-logged per 21 CFR Part 11 / EU GMP Annex 11.
+        </div>
+      </div>
+
+      <div style={{display:"flex",justifyContent:"center",gap:18,marginTop:20,opacity:.6}}>
+        {["🔒 SOC 2 Type II","🛡️ GxP Validated","📋 FDA / EMA Ready"].map(t=>(
+          <span key={t} style={{fontSize:10.5,color:C.t3}}>{t}</span>
+        ))}
+      </div>
+    </div>
+
+    {showSitePicker&&<SitePickerModal onSelect={handleSiteSelect} defaultSite="siteB"/>}
+  </div>;
+}
+
+// ── SCREEN 1: DASHBOARD ─────────────────────────────────
+function DashboardScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const fwActive=Object.values(state.fw).filter(Boolean).length;
+  const hmAreas=["Manufacturing","QC Lab","Warehouse","IT Systems","Utilities"];
+  const hmDomains=["QMS","Data Integrity","Validation","Training","Docs"];
+  const hmData=[
+    [72,state.fw.part11||state.fw.annex11?48:null,65,88,70],
+    [85,state.fw.part11||state.fw.annex11?52:null,74,91,82],
+    [90,68,88,76,85],
+    [state.fw.annex11?67:null,state.fw.part11?71:null,state.fw.annex11||state.fw.annex15?41:null,79,88],
+    [92,84,89,72,94],
+  ];
+  function hmCls(v){if(v===null)return{bg:"rgba(77,100,128,.1)",col:C.t3};if(v<60)return{bg:"rgba(240,82,82,.18)",col:C.red};if(v<80)return{bg:"rgba(244,166,35,.18)",col:C.amb};return{bg:"rgba(16,201,138,.18)",col:C.grn};}
+  const agiActive=Object.values(state.agi).filter(Boolean).length;
+  const readinessScore=state.fw.annex11&&state.fw.part11?71:state.fw.annex11||state.fw.part11?65:58;
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={1} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="Executive Overview" setSidebarOpen={setSidebarOpen}>
+        <div style={{display:"flex",alignItems:"center",gap:7,background:C.card,border:`1px solid ${C.b}`,borderRadius:8,padding:"5px 11px",width:200}}>
+          <span style={{color:C.t3}}>🔍</span><input placeholder="Search…" style={{background:"none",border:"none",outline:"none",fontFamily:"'DM Sans',sans-serif",fontSize:12,color:C.t2,width:"100%"}}/>
+        </div>
+        <div style={{position:"relative"}}>
+          <div onClick={()=>toast("3 new notifications","🔔","t","CAPA-025 overdue · 3 AGI insights · 2 new critical findings")} style={{width:33,height:33,borderRadius:8,background:C.card,border:`1px solid ${C.b}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,cursor:"pointer"}}>🔔</div>
+          <div style={{position:"absolute",top:6,right:6,width:7,height:7,background:C.red,borderRadius:"50%",border:`1.5px solid ${C.sur}`}}/>
+        </div>
+        <Btn sm onClick={()=>goto(10)}>⚙️</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        {!state.agi.monitoring&&<div style={{display:"flex",alignItems:"center",gap:8,background:C.adim,border:`1px solid ${C.amb}`,borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:12,color:C.amb}}>⚠️ AGI Compliance Monitoring is disabled — automated alerts are paused. <Btn sm onClick={()=>goto(10)}>Re-enable in Settings</Btn></div>}
+        {fwActive<11&&<div style={{display:"flex",alignItems:"center",gap:8,background:"rgba(155,108,245,.08)",border:`1px solid ${C.pur}`,borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:12,color:C.pur}}>📋 {11-fwActive} regulatory framework(s) disabled — heatmap showing N/A for disabled domains. <Btn sm onClick={()=>goto(10)}>Manage Frameworks</Btn></div>}
+        <div className="kpi-grid" style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:12,marginBottom:18}}>
+          <KpiCard label="Readiness Score" value={readinessScore} delta="↑ +4 this week" deltaUp={true} color="teal" pct={readinessScore}/>
+          <KpiCard label="Critical Findings" value={state.findings.filter(f=>f.sev==="cr"&&state.fw[f.fwKey]).length} delta="↑ +2 new today" deltaUp={false} color="red"/>
+          <KpiCard label="CAPA Overdue" value="34%" delta="↑ 3 newly overdue" deltaUp={false} color="amber"/>
+          <KpiCard label="High-Risk Systems" value="9" delta="5 open actions" color="blue"/>
+          <KpiCard label="Training Compliance" value="83%" delta="↑ +6% this month" deltaUp={true} color="green"/>
+        </div>
+        <div className="two-col-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+          <Card>
+            <CardH dot="teal" title="Compliance Heatmap — Area × Domain"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>toast("Heatmap exported","📊","t")}>Export</Btn></div></CardH>
+            <div style={{padding:13}}>
+              <div style={{display:"grid",gridTemplateColumns:"110px repeat(5,1fr)",gap:3,fontSize:11}}>
+                <div/>
+                {hmDomains.map(d=><div key={d} style={{height:32,borderRadius:5,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,color:C.t3}}>{d}</div>)}
+                {hmAreas.map((area,ai)=><>
+                  <div key={area} style={{height:34,display:"flex",alignItems:"center",justifyContent:"flex-end",paddingRight:7,fontSize:10,color:C.t3}}>{area}</div>
+                  {hmData[ai].map((v,di)=>{const s=hmCls(v);return <div key={di} style={{height:34,borderRadius:5,background:s.bg,color:s.col,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:11}}>{v!==null?v+"%":"N/A"}</div>;})}
+                </>)}
+              </div>
+              <div style={{display:"flex",gap:11,marginTop:11,fontSize:10.5,color:C.t3}}><span>🟥 &lt;60%</span><span>🟧 60–79%</span><span>🟩 80%+</span>{fwActive<11&&<span style={{color:C.amb}}>⚠ Some frameworks disabled</span>}</div>
+            </div>
+          </Card>
+          <Card>
+            <CardH dot="blue" title="Observation Trend — 6 Months"/>
+            <div style={{padding:13}}>
+              <svg viewBox="0 0 300 130" fill="none" width="100%" height="130">
+                {[100,75,50,25].map(y=><line key={y} x1="0" y1={y} x2="300" y2={y} stroke={C.b} strokeWidth="1"/>)}
+                <path d="M0,90 L50,85 L100,80 L150,75 L200,70 L250,68 L300,65 L300,100 L0,100Z" fill="rgba(240,82,82,.15)"/>
+                <path d="M0,90 L50,85 L100,80 L150,75 L200,70 L250,68 L300,65" stroke={C.red} strokeWidth="1.5"/>
+                <path d="M0,70 L50,64 L100,55 L150,50 L200,44 L250,42 L300,40 L300,65 L250,68 L200,70 L150,75 L100,80 L50,85 L0,90Z" fill="rgba(244,166,35,.12)"/>
+                <path d="M0,70 L50,64 L100,55 L150,50 L200,44 L250,42 L300,40" stroke={C.amb} strokeWidth="1.5"/>
+                <path d="M0,55 L50,47 L100,42 L150,38 L200,35 L250,32 L300,30 L300,40 L250,42 L200,44 L150,50 L100,55 L50,64 L0,70Z" fill="rgba(61,142,240,.1)"/>
+                <path d="M0,55 L50,47 L100,42 L150,38 L200,35 L250,32 L300,30" stroke={C.blue} strokeWidth="1.5"/>
+                {[["Oct",0],["Nov",47],["Dec",95],["Jan",142],["Feb",190],["Mar",237],["Apr",282]].map(([m,x])=><text key={m} x={x} y="118" fill={C.t3} fontSize="9">{m}</text>)}
+                <circle cx="10" cy="10" r="4" fill={C.red}/><text x="17" y="14" fill={C.t2} fontSize="9">Critical</text>
+                <circle cx="70" cy="10" r="4" fill={C.amb}/><text x="77" y="14" fill={C.t2} fontSize="9">Major</text>
+                <circle cx="115" cy="10" r="4" fill={C.blue}/><text x="122" y="14" fill={C.t2} fontSize="9">Minor</text>
+              </svg>
+            </div>
+          </Card>
+        </div>
+        <Card>
+          <CardH dot="amber" title="90-Day Action Plan"><div style={{marginLeft:"auto",display:"flex",gap:7}}><Btn sm onClick={()=>toast("Action plan exported","📋","t")}>Export</Btn></div></CardH>
+          <DT cols={["Priority","Area","Action","Owner","Due","Status","AGI Risk"]} rows={[
+            {p:"P1",col:C.red,area:"Data Integrity",act:"Implement audit trail review for LIMS",own:"J. Park",due:"Apr 15",dO:true,st:"op",risk:"hi",goto:3},
+            {p:"P1",col:C.red,area:"Validation",act:"CSV assessment for ERP upgrade",own:"M. Torres",due:"Apr 22",dO:true,st:"pd",risk:"hi",goto:5},
+            {p:"P2",col:C.amb,area:"QMS",act:"Revise CAPA effectiveness check criteria",own:"S. Chen",due:"Apr 30",dO:false,st:"op",risk:"me",goto:4},
+            {p:"P2",col:C.amb,area:"Training",act:"Deliver GMP inspection behaviour workshop",own:"HR Team",due:"May 3",dO:false,st:"pd",risk:"me",goto:2},
+            {p:"P3",col:C.grn,area:"Documentation",act:"Index evidence kit for manufacturing",own:"A. Singh",due:"May 10",dO:false,st:"cl",risk:"lo",goto:7},
+          ].map((r,i)=><DTR key={i} onClick={()=>goto(r.goto)} cells={[
+            <span><span style={{display:"inline-block",width:8,height:8,borderRadius:2,background:r.col,marginRight:5}}/>{r.p}</span>,
+            r.area,r.act,r.own,
+            <span style={{color:r.dO?C.red:C.t2}}>{r.due}{r.dO?" ⚠":""}</span>,
+            <Badge cls={r.st}>{STATUS_LABEL[r.st]}</Badge>,
+            <Badge cls={r.risk}>{RISK_LABEL[r.risk]}</Badge>,
+          ]}/>)}/>
+        </Card>
+      </div>
+    </div>
+    <AgiRail state={state} toast={toast} goto={goto}/>
+  </div>;
+}
+
+// ── SCREEN 2: INSPECTION READINESS ──────────────────────
+function InspectionScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [tab,setTab]=useState("roadmap");
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={2} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="Inspection Readiness" setSidebarOpen={setSidebarOpen}>
+        <span style={{fontSize:10,fontWeight:700,padding:"2px 10px",borderRadius:20,border:`1px solid ${C.red}`,color:C.red}}>18 Days to Inspection</span>
+        <div style={{flex:1}}/>
+        <Btn pr onClick={()=>toast("Simulation launched","▷","t","Mock inspection with 12 likely regulator questions loaded. War Room booked.")}>▷ Launch Simulation</Btn>
+        <Btn sm onClick={()=>goto(7)}>📦 Evidence Kit</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        <div style={{background:`linear-gradient(135deg,rgba(0,212,177,.06),rgba(61,142,240,.04))`,border:`1px solid rgba(0,212,177,.18)`,borderRadius:16,padding:"14px 18px",marginBottom:16,display:"flex",alignItems:"center",gap:18}}>
+          <div style={{textAlign:"center",minWidth:60}}><div style={{fontSize:40,fontWeight:700,fontFamily:"'DM Serif Display',serif",color:C.teal,lineHeight:1}}>71</div><div style={{fontSize:9.5,color:C.t3,textTransform:"uppercase",letterSpacing:.5}}>Readiness</div></div>
+          <div style={{flex:1}}><PBar pct={71} h={7}/><div style={{display:"flex",gap:14,fontSize:11,color:C.t3,marginTop:6}}><span>🟢 People: 85%</span><span>🟡 Process: 72%</span><span>🔴 Data: 54%</span><span>🟡 Systems: 68%</span></div></div>
+          {[{v:7,l:"Critical",col:C.red,dim:C.rdim},{v:14,l:"Major",col:C.amb,dim:C.adim},{v:23,l:"Minor",col:C.blue,dim:C.bdim}].map(s=><div key={s.l} style={{textAlign:"center",padding:"9px 13px",background:s.dim,border:`1px solid ${s.col}`,borderRadius:10}}><div style={{fontSize:18,fontWeight:700,color:s.col}}>{s.v}</div><div style={{fontSize:9.5,color:s.col}}>{s.l}</div></div>)}
+        </div>
+        <Tabs tabs={[{id:"roadmap",label:"🗺 Roadmap"},{id:"governance",label:"🏛 Governance"},{id:"playbooks",label:"📖 Playbooks"},{id:"training",label:"🎓 Training"}]} active={tab} onChange={setTab}/>
+        {tab==="roadmap"&&<Card>
+          <CardH title="90-Day Readiness Roadmap"><div style={{marginLeft:"auto",display:"flex",gap:7}}><Btn sm onClick={()=>openModal("addTask")}>+ Add Task</Btn><Btn sm onClick={()=>toast("Roadmap exported","📋","t")}>Export PDF</Btn></div></CardH>
+          <div style={{padding:13}}>
+            <div style={{display:"grid",gridTemplateColumns:"90px 1fr 1fr 1fr",gap:9,marginBottom:7}}>
+              <div/>{["⚡ Immediate (0–30d)","🔶 Mid-term (31–60d)","✅ Long-term (61–90d)"].map(h=><div key={h} style={{background:C.sur,border:`1px solid ${C.b}`,borderRadius:6,padding:"5px 9px",fontSize:10.5,fontWeight:700,color:C.t2,textAlign:"center"}}>{h}</div>)}
+            </div>
+            {[
+              {label:"People",cols:[[{t:"SME inspection coaching",o:"S. Chen",cls:"red"},{t:"QA/QC mock Q&A sessions",o:"All QA",cls:"amber"}],[{t:"Advanced back-room training",o:"QA Team",cls:"blue"}],[{t:"Annual inspection skills assessment",o:"All Staff",cls:"green"}]]},
+              {label:"Data",cols:[[{t:"LIMS audit trail review implementation",o:"DI Lead",cls:"red"},{t:"Hybrid record assessment",o:"QC Lab",cls:"red"}],[{t:"RBAC access review — all GxP systems",o:"IT/CSV",cls:"amber"}],[{t:"DI programme formalisation",o:"DI Lead",cls:"blue"}]]},
+              {label:"Process",cols:[[{t:"Update CAPA effectiveness SOP",o:"J. Park",cls:"red"}],[{t:"Deviation trending review",o:"M. Torres",cls:"amber"},{t:"Management review cadence update",o:"Director",cls:"amber"}],[{t:"Process control procedure revisions",o:"Ops Lead",cls:"green"}]]},
+            ].map(row=><div key={row.label} style={{display:"grid",gridTemplateColumns:"90px 1fr 1fr 1fr",gap:9,marginBottom:9}}>
+              <div style={{fontSize:10.5,fontWeight:700,color:C.t2,paddingTop:8,textAlign:"right",paddingRight:7,borderRight:`1px solid ${C.b}`}}>{row.label}</div>
+              {row.cols.map((col,ci)=><div key={ci} style={{display:"flex",flexDirection:"column",gap:5}}>
+                {col.map((card,cdi)=>{const brdCol={red:C.red,amber:C.amb,blue:C.blue,green:C.grn}[card.cls]||C.teal;return <div key={cdi} style={{background:C.card2,border:`1px solid ${C.b}`,borderRadius:7,padding:"8px 10px",borderLeft:`3px solid ${brdCol}`}}><div style={{fontSize:11,fontWeight:700,color:C.t1,marginBottom:2}}>{card.t}</div><div style={{fontSize:10,color:C.t3}}>👤 {card.o}</div></div>;})}
+              </div>)}
+            </div>)}
+          </div>
+        </Card>}
+        {tab==="governance"&&<Card>
+          <CardH title="Governance Model — War Room RACI"/>
+          <DT cols={["Role","Responsible","Accountable","Consulted","Informed"]} rows={[
+            ["Site Head","",<Badge cls="op">✓</Badge>,<Badge cls="op">✓</Badge>,<Badge cls="op">✓</Badge>],
+            ["Head of QA",<Badge cls="op">✓</Badge>,<Badge cls="op">✓</Badge>,"",""],
+            ["QA Manager",<Badge cls="op">✓</Badge>,"",<Badge cls="op">✓</Badge>,""],
+            ["Regulatory Affairs","","","",<Badge cls="op">✓</Badge>],
+            ["SMEs",<Badge cls="op">✓</Badge>,"","",""],
+          ].map((r,i)=><DTR key={i} cells={r}/>)}/>
+        </Card>}
+        {tab==="playbooks"&&<Card>
+          <CardH title="Inspection Playbooks Library"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>openModal("uploadDoc")}>⬆ Upload</Btn></div></CardH>
+          <DT cols={["Playbook","Type","Last Reviewed","Version","Status","Action"]} rows={[
+            ["Front Room Behaviour Guide","Front Room","Apr 1, 2025","v2.1",<Badge cls="cl">Current</Badge>,<Btn sm onClick={()=>toast("Playbook opened","📖","t")}>Open</Btn>],
+            ["Back Room Operations Protocol","Back Room","Mar 28, 2025","v3.0",<Badge cls="cl">Current</Badge>,<Btn sm onClick={()=>toast("Playbook opened","📖","t")}>Open</Btn>],
+            ["SME Q&A Coaching Guide","SME Training","Apr 2, 2025","v1.4",<Badge cls="op">Review Due</Badge>,<Btn sm onClick={()=>toast("Playbook opened","📖","t")}>Open</Btn>],
+            ["DIL Document Request Handling","DIL/Evidence","Mar 15, 2025","v2.0",<Badge cls="cl">Current</Badge>,<Btn sm onClick={()=>toast("Playbook opened","📖","t")}>Open</Btn>],
+          ].map((r,i)=><DTR key={i} cells={r}/>)}/>
+        </Card>}
+        {tab==="training"&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Card>
+            <CardH title="Upcoming Sessions"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>openModal("scheduleSession")}>+ Schedule</Btn></div></CardH>
+            <div style={{padding:14,display:"flex",flexDirection:"column",gap:8}}>
+              {[{date:"14",mon:"APR",title:"Mock Inspection Simulation #1",sub:"9:00–12:00 · All QA/QC · War Room",urgent:true},{date:"16",mon:"APR",title:"SME Back-Room Coaching",sub:"14:00–16:00 · Manufacturing SMEs",urgent:false},{date:"20",mon:"APR",title:"QA/QC Inspection Behaviour Workshop",sub:"10:00–13:00 · All QA/QC",urgent:false}].map((s,i)=>(
+                <div key={i} style={{background:C.card2,border:`1px solid ${s.urgent?C.teal:C.b}`,borderRadius:9,padding:"10px 12px",display:"flex",alignItems:"center",gap:12}}>
+                  <div style={{background:s.urgent?C.tdim:C.sur,borderRadius:7,padding:"6px 10px",textAlign:"center",minWidth:46}}><div style={{fontSize:16,fontWeight:700,color:s.urgent?C.teal:C.t2}}>{s.date}</div><div style={{fontSize:9,color:s.urgent?C.teal:C.t3}}>{s.mon}</div></div>
+                  <div style={{flex:1}}><div style={{fontSize:12,fontWeight:700,color:C.t1}}>{s.title}</div><div style={{fontSize:11,color:C.t3}}>{s.sub}</div></div>
+                  {s.urgent&&<Btn sm pr onClick={()=>toast("Simulation launched","▷","t")}>Launch</Btn>}
+                </div>
+              ))}
+            </div>
+          </Card>
+          <Card>
+            <CardH title="Training Matrix"/>
+            <DT cols={["Module","QA Mgr","QC Lead","Mfg SME","CSV Lead"]} rows={[
+              ["GMP Inspection Behaviour",<Badge cls="cl">Done</Badge>,<Badge cls="cl">Done</Badge>,<Badge cls="pd">Due</Badge>,<Badge cls="cl">Done</Badge>],
+              ["Data Integrity Fundamentals",<Badge cls="cl">Done</Badge>,<Badge cls="ov">Overdue</Badge>,<Badge cls="ov">Overdue</Badge>,<Badge cls="cl">Done</Badge>],
+              ["DIL Evidence Handling",<Badge cls="cl">Done</Badge>,<Badge cls="op">In Progress</Badge>,<Badge cls="pd">Due</Badge>,<Badge cls="cl">Done</Badge>],
+            ].map((r,i)=><DTR key={i} cells={r}/>)}/>
+          </Card>
+        </div>}
+      </div>
+    </div>
+    <AgiRail state={state} toast={toast} goto={goto}/>
+  </div>;
+}
+
+// ── SCREEN 3: GAP ASSESSMENT ─────────────────────────────
+function GapScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [aFilter,setAFilter]=useState("all");
+  const disabledFws=Object.entries(state.fw).filter(([k,v])=>!v&&FW_NAMES[k]).map(([k])=>FW_NAMES[k]);
+  const visible=state.findings.filter(f=>{
+    const fwOk=state.fw[f.fwKey];
+    const aOk=aFilter==="all"||(aFilter==="lab"&&f.areaKey==="lab")||(aFilter==="it"&&f.areaKey==="it")||(aFilter==="mfg"&&f.areaKey==="mfg")||(aFilter==="critical"&&f.sev==="cr")||(aFilter==="open"&&f.status!=="cl");
+    return aOk;
+  });
+  const excluded=state.findings.filter(f=>!state.fw[f.fwKey]);
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={3} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="GxP/GMP Gap Assessment" setSidebarOpen={setSidebarOpen}>
+        <div style={{flex:1}}/>
+        <Btn sm onClick={()=>openModal("newFinding")}>+ New Finding</Btn>
+        <Btn sm onClick={()=>toast("Register exported to Excel","📊","t")}>Export XLSX</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        {disabledFws.length>0&&<div style={{display:"flex",alignItems:"center",gap:8,background:C.adim,border:`1px solid ${C.amb}`,borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:12,color:C.amb}}>
+          ⚠️ {disabledFws.join(", ")} disabled in Settings — {excluded.length} finding(s) shown as excluded (strikethrough). <Btn sm onClick={()=>goto(10)}>Manage Frameworks</Btn>
+        </div>}
+        <div className="kpi-grid" style={{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:10,marginBottom:16}}>
+          {[{v:state.findings.length,l:"Total",cls:"",col:C.t1},{v:state.findings.filter(f=>f.sev==="cr").length,l:"Critical",cls:"cr",col:C.red},{v:state.findings.filter(f=>f.sev==="mj").length,l:"Major",cls:"mj",col:C.amb},{v:state.findings.filter(f=>f.sev==="mn").length,l:"Minor",cls:"mn",col:C.blue},{v:state.findings.filter(f=>f.status==="cl").length,l:"Closed",cls:"cl",col:C.grn},{v:state.findings.filter(f=>f.status!=="cl"&&state.fw[f.fwKey]).length,l:"Open (Active)",cls:"op",col:C.teal}].map(s=>{
+            const bgs={"":"",cr:C.rdim,mj:C.adim,mn:C.bdim,cl:C.gdim,op:C.tdim};
+            const brs={"":"",cr:C.red,mj:C.amb,mn:C.blue,cl:C.grn,op:C.teal};
+            return <div key={s.l} style={{background:s.cls?bgs[s.cls]:C.card,border:`1px solid ${s.cls?brs[s.cls]:C.b}`,borderRadius:10,padding:13,textAlign:"center"}}>
+              <div style={{fontSize:23,fontWeight:700,fontFamily:"'DM Serif Display',serif",color:s.col}}>{s.v}</div>
+              <div style={{fontSize:10,textTransform:"uppercase",letterSpacing:.4,color:s.col||C.t3}}>{s.l}</div>
+            </div>;
+          })}
+        </div>
+        <div className="two-col-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+          <Card>
+            <CardH dot="red" title="Top Risk Drivers"/>
+            <div style={{padding:14,display:"flex",flexDirection:"column",gap:7}}>
+              {[{n:"Data Integrity",p:88,c:"red"},{n:"Computerised Systems",p:74,c:"red"},{n:"CAPA Effectiveness",p:65,c:"amber"},{n:"Training Records",p:52,c:"amber"},{n:"Cleaning Validation",p:38,c:"blue"},{n:"Change Control",p:28,c:"blue"}].map(d=>(
+                <div key={d.n} style={{display:"flex",alignItems:"center",gap:9}}><span style={{fontSize:11.5,color:C.t2,width:140,flexShrink:0}}>{d.n}</span><div style={{flex:1}}><PBar pct={d.p} col={d.c}/></div><span style={{fontSize:11,fontWeight:700,marginLeft:7,minWidth:30,color:{red:C.red,amber:C.amb,blue:C.blue}[d.c]}}>{d.p}%</span></div>
+              ))}
+            </div>
+          </Card>
+          <Card>
+            <CardH dot="purple" title="Findings by Framework"/>
+            <div style={{padding:14}}>
+              <svg viewBox="0 0 280 155" fill="none" width="100%" height="155">
+                <rect x="28" y="12" width="30" height="100" rx="3" fill="rgba(240,82,82,.22)"/><rect x="28" y="20" width="30" height="88" rx="3" fill="rgba(240,82,82,.45)"/><text x="43" y="128" fill={C.t3} fontSize="8" textAnchor="middle">21 CFR 211</text><text x="43" y="9" fill={C.red} fontSize="9" textAnchor="middle" fontWeight="700">{state.fw.cfr211?16:0}</text>
+                <rect x="76" y="30" width="30" height={state.fw.part11?82:10} rx="3" fill="rgba(244,166,35,.45)"/><text x="91" y="128" fill={C.t3} fontSize="8" textAnchor="middle">Part 11</text><text x="91" y="28" fill={C.amb} fontSize="9" textAnchor="middle" fontWeight="700">{state.fw.part11?12:0}</text>
+                <rect x="124" y="52" width="30" height={state.fw.annex11?60:10} rx="3" fill="rgba(61,142,240,.45)"/><text x="139" y="128" fill={C.t3} fontSize="8" textAnchor="middle">Annex 11</text><text x="139" y="50" fill={C.blue} fontSize="9" textAnchor="middle" fontWeight="700">{state.fw.annex11?8:0}</text>
+                <rect x="172" y="78" width="30" height={state.fw.ichq9?34:10} rx="3" fill="rgba(155,108,245,.45)"/><text x="187" y="128" fill={C.t3} fontSize="8" textAnchor="middle">ICH Q9</text><text x="187" y="76" fill={C.pur} fontSize="9" textAnchor="middle" fontWeight="700">{state.fw.ichq9?5:0}</text>
+                <rect x="220" y="92" width="30" height={state.fw.annex15?20:10} rx="3" fill="rgba(16,201,138,.45)"/><text x="235" y="128" fill={C.t3} fontSize="8" textAnchor="middle">Annex 15</text><text x="235" y="90" fill={C.grn} fontSize="9" textAnchor="middle" fontWeight="700">{state.fw.annex15?3:0}</text>
+                <line x1="0" y1="112" x2="280" y2="112" stroke={C.b} strokeWidth="1"/>
+              </svg>
+            </div>
+          </Card>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:7,padding:"10px 0",borderBottom:`1px solid ${C.b}`,marginBottom:14,flexWrap:"wrap"}}>
+          <span style={{fontSize:11,color:C.t3,marginRight:3}}>Filter:</span>
+          {[["all","All Areas"],["mfg","Manufacturing"],["lab","QC Lab"],["it","IT Systems"],["critical","Critical Only"],["open","Open Only"]].map(([v,l])=><FChip key={v} active={aFilter===v} onClick={()=>setAFilter(v)}>{l}</FChip>)}
+        </div>
+        <Card>
+          <CardH dot="amber" title="Findings Register">
+            {excluded.length>0&&<span style={{fontSize:9.5,fontWeight:700,padding:"2px 8px",borderRadius:20,background:C.adim,color:C.amb,border:`1px solid ${C.amb}`,marginLeft:7}}>⚠ {excluded.length} excluded by disabled frameworks</span>}
+            <div style={{marginLeft:"auto"}}><Btn sm onClick={()=>toast("Register exported","📊","t")}>Export XLSX</Btn></div>
+          </CardH>
+          <DT cols={["ID","Area","Requirement","Severity","Status","Owner","Due","Evidence"]} rows={visible.map((f,i)=>{
+            const dis=!state.fw[f.fwKey];
+            return <DTR key={i} onClick={()=>toast(`Finding ${f.id} opened`,"⚠️","a")} style={dis?{opacity:.4}:{}} cells={[
+              <span style={{color:dis?C.t3:C.teal,fontWeight:600,textDecoration:dis?"line-through":"none"}}>{f.id}</span>,
+              f.area,
+              <span>{f.req}{dis&&<span style={{fontSize:9,background:C.b,color:C.t3,padding:"1px 5px",borderRadius:4,marginLeft:6}}>Framework Disabled</span>}</span>,
+              <Badge cls={f.sev}>{SEV_LABEL[f.sev]}</Badge>,
+              <Badge cls={f.status}>{STATUS_LABEL[f.status]}</Badge>,
+              f.owner,
+              <span style={{color:f.dueOver?C.red:C.t2}}>{f.due}{f.dueOver?" ⚠":""}</span>,
+              <Badge cls={f.ev}>{VAL_LABEL[f.ev]}</Badge>,
+            ]}/>;
+          })}/>
+        </Card>
+      </div>
+    </div>
+  </div>;
+}
+
+// ── SCREEN 4: QMS & CAPA ─────────────────────────────────
+function QmsScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [tab,setTab]=useState("capa");
+  const [filter,setFilter]=useState("all");
+  const visible=state.capas.filter(c=>filter==="all"||(filter==="overdue"&&c.cat==="overdue")||(filter==="high"&&c.risk==="hi")||(filter==="open"&&c.cat==="open")||(filter==="closed"&&c.cat==="closed"));
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={4} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="QMS & CAPA" setSidebarOpen={setSidebarOpen}>
+        <div style={{flex:1}}/>
+        <Btn sm pr onClick={()=>openModal("newCapa")}>+ New CAPA</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        <Tabs tabs={[{id:"capa",label:"🔄 CAPA Tracker"},{id:"blueprint",label:"🗺 QMS Blueprint"},{id:"mgmt",label:"📊 Management Review"}]} active={tab} onChange={setTab}/>
+        {tab==="capa"&&<>
+          <Card style={{marginBottom:14}}>
+            <CardH title="CAPA Lifecycle — Target State Design"/>
+            <div style={{display:"flex",alignItems:"center",padding:"14px 16px",overflowX:"auto"}}>
+              {[{icon:"📥",label:"Intake & Triage",act:false,warn:false},{icon:"🔬",label:"RCA Investigation",act:true,warn:false},{icon:"📝",label:"Action Planning",act:false,warn:true},{icon:"⚙️",label:"Implementation",act:false,warn:false},{icon:"✅",label:"Effectiveness Check",act:false,warn:false},{icon:"🔒",label:"QA Closure",act:false,warn:false}].map((n,i,arr)=>(
+                <div key={i} style={{display:"flex",alignItems:"center"}}>
+                  <div style={{background:n.act?C.tdim:C.card2,border:`1.5px solid ${n.act?C.teal:n.warn?C.amb:C.b}`,borderRadius:10,padding:"9px 12px",textAlign:"center",minWidth:85,flexShrink:0}}>
+                    <div style={{fontSize:15,marginBottom:3}}>{n.icon}</div>
+                    <div style={{fontSize:10,fontWeight:700,color:n.act?C.teal:C.t2,lineHeight:1.2}}>{n.label}</div>
+                  </div>
+                  {i<arr.length-1&&<div style={{width:22,height:2,background:C.b,flexShrink:0,position:"relative"}}><span style={{position:"absolute",right:-5,top:-7,fontSize:9,color:C.b}}>▶</span></div>}
+                </div>
+              ))}
+            </div>
+          </Card>
+          <div className="four-col-grid" style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:14}}>
+            {[{v:"31",l:"Total CAPAs",col:C.t1,bg:C.card,brd:C.b},{v:"8",l:"Overdue",col:C.red,bg:C.rdim,brd:C.red},{v:"5",l:"Eff. Check Pending",col:C.amb,bg:C.adim,brd:C.amb},{v:"4",l:"Closed This Month",col:C.grn,bg:C.gdim,brd:C.grn}].map(s=>(
+              <div key={s.l} style={{background:s.bg,border:`1px solid ${s.brd}`,borderRadius:10,padding:14,textAlign:"center"}}><div style={{fontSize:23,fontWeight:700,fontFamily:"'DM Serif Display',serif",color:s.col}}>{s.v}</div><div style={{fontSize:10,textTransform:"uppercase",letterSpacing:.4,color:s.col||C.t3}}>{s.l}</div></div>
+            ))}
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:7,paddingBottom:10,borderBottom:`1px solid ${C.b}`,marginBottom:14,flexWrap:"wrap"}}>
+            {[["all","All"],["overdue","Overdue"],["high","High Risk"],["open","In Progress"],["closed","Closed"]].map(([v,l])=><FChip key={v} active={filter===v} onClick={()=>setFilter(v)}>{l}</FChip>)}
+          </div>
+          <Card>
+            <CardH dot="amber" title="Active CAPA Register"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>toast("CAPA register exported","📋","t")}>Export</Btn></div></CardH>
+            <DT cols={["CAPA ID","Source","Description","Risk","Owner","Due","Status","Eff. Check"]} rows={visible.map((c,i)=><DTR key={i} onClick={()=>toast(`${c.id} opened`,"🔄","t")} cells={[
+              <span style={{color:C.teal,fontWeight:600}}>{c.id}</span>,
+              c.src,c.desc,
+              <Badge cls={c.risk}>{RISK_LABEL[c.risk]}</Badge>,
+              c.owner,
+              <span style={{color:c.dueOver?C.red:C.t2}}>{c.due}{c.dueOver?" ⚠":""}</span>,
+              <Badge cls={c.status}>{STATUS_LABEL[c.status]||c.status}</Badge>,
+              <span style={{fontSize:11}}>{c.eff}</span>,
+            ]}/>)}/>
+          </Card>
+        </>}
+        {tab==="blueprint"&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Card><CardH title="CAPA Process Design"/><div style={{padding:14,fontSize:12,color:C.t2,lineHeight:2}}><span style={{color:C.teal,fontWeight:700}}>Intake Triage:</span> ICH Q9 risk scoring on receipt<br/><span style={{color:C.teal,fontWeight:700}}>RCA Depth:</span> 5-Why for Major/Critical; Fishbone for systemic<br/><span style={{color:C.teal,fontWeight:700}}>DI Gate:</span> All CAPAs assess data integrity impact<br/><span style={{color:C.teal,fontWeight:700}}>Effectiveness:</span> Risk-scaled check at 30/60/90 days<br/><span style={{color:C.teal,fontWeight:700}}>Closure Authority:</span> QA Manager (Major) / Head of QA (Critical)<br/><br/><Btn sm pr onClick={()=>toast("Blueprint exported","📋","t")}>Export Blueprint PDF</Btn></div></Card>
+          <Card><CardH dot="amber" title="Deviation Management"/><div style={{padding:14,fontSize:12,color:C.t2,lineHeight:2}}><span style={{color:C.amb,fontWeight:700}}>Classification:</span> Critical / Major / Minor / Incidental<br/><span style={{color:C.amb,fontWeight:700}}>Investigation Window:</span> 30 days (Critical: 15 days)<br/><span style={{color:C.amb,fontWeight:700}}>Recurrence Threshold:</span> 3 occurrences → Systemic CAPA<br/><span style={{color:C.amb,fontWeight:700}}>OOS/OOT Integration:</span> Auto-linked to LIMS deviations<br/><span style={{color:C.amb,fontWeight:700}}>Change Control Gate:</span> Required for all critical deviations</div></Card>
+        </div>}
+        {tab==="mgmt"&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Card><CardH dot="green" title="Management Review KPIs"/><div style={{padding:14,display:"flex",flexDirection:"column",gap:10}}>
+            {[{l:"On-time CAPA closure",p:66,col:"amber"},{l:"Repeat observation rate",p:22,col:"red"},{l:"Training compliance",p:83,col:"teal"},{l:"Audit trail review coverage",p:71,col:"amber"}].map(k=>(
+              <div key={k.l}><div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}><span style={{fontSize:12,color:C.t2}}>{k.l}</span><span style={{fontSize:12,fontWeight:700,color:{amber:C.amb,red:C.red,teal:C.teal}[k.col]}}>{k.p}%</span></div><PBar pct={k.p} col={k.col}/></div>
+            ))}
+          </div></Card>
+          <Card><CardH dot="blue" title="Review Cadence"/><div style={{padding:14,fontSize:12,color:C.t2,lineHeight:2}}>Monthly: CAPA status, open deviations, DI exceptions<br/>Quarterly: Training compliance, audit trends, CSV drift<br/>Annually: Full QMS effectiveness, ICH Q10 review<br/><br/><Btn sm pr onClick={()=>toast("Q2 Report generated","📊","t")}>Generate Q2 Report</Btn></div></Card>
+        </div>}
+      </div>
+    </div>
+    <AgiRail state={state} toast={toast} goto={goto}/>
+  </div>;
+}
+
+// ── SCREEN 5: CSV/CSA ────────────────────────────────────
+function CsvScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [tab,setTab]=useState("inv");
+  const [filter,setFilter]=useState("all");
+  const visible=state.systems.filter(s=>filter==="all"||filter===s.flt||(filter==="high"&&s.risk==="hi")||(filter==="notval"&&s.val==="nv"));
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={5} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="CSV/CSA & Systems Risk" setSidebarOpen={setSidebarOpen}>
+        <div style={{flex:1}}/>
+        <Btn sm onClick={()=>openModal("addSystem")}>+ Add System</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        <Tabs tabs={[{id:"inv",label:"📋 System Inventory"},{id:"road",label:"🗺 CSV Roadmap"},{id:"risk",label:"⚖️ Risk Matrix"}]} active={tab} onChange={setTab}/>
+        {tab==="inv"&&<>
+          <div className="four-col-grid" style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:14}}>
+            {[{v:24,l:"Total Systems",col:C.t1,bg:C.card,brd:C.b},{v:9,l:"High Risk",col:C.red,bg:C.rdim,brd:C.red},{v:6,l:"Not Validated",col:C.red,bg:C.rdim,brd:`rgba(240,82,82,.3)`},{v:11,l:"Part 11 Gaps",col:C.amb,bg:C.adim,brd:C.amb}].map(s=>(
+              <div key={s.l} style={{background:s.bg,border:`1px solid ${s.brd}`,borderRadius:10,padding:14,textAlign:"center"}}><div style={{fontSize:23,fontWeight:700,fontFamily:"'DM Serif Display',serif",color:s.col}}>{s.v}</div><div style={{fontSize:10,textTransform:"uppercase",color:s.col||C.t3,letterSpacing:.4}}>{s.l}</div></div>
+            ))}
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:7,paddingBottom:10,borderBottom:`1px solid ${C.b}`,marginBottom:14,flexWrap:"wrap"}}>
+            {[["all","All"],["qms","QMS"],["lims","LIMS/CDS"],["erp","ERP"],["mes","MES"],["high","High Risk"],["notval","Not Validated"]].map(([v,l])=><FChip key={v} active={filter===v} onClick={()=>setFilter(v)}>{l}</FChip>)}
+          </div>
+          <Card>
+            <CardH dot="blue" title="System Risk Register"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>toast("Register exported","📋","t")}>Export</Btn></div></CardH>
+            <DT cols={["System","Type","GxP Relevance","Part 11 Status","Risk","Validation","Actions"]} rows={visible.map((s,i)=><DTR key={i} onClick={()=>toast(`${s.name} detail opened`,"💻","t")} cells={[
+              <span style={{fontWeight:600}}>{s.name}</span>,s.type,s.gxp,
+              <Badge cls={s.p11}>{s.p11l}</Badge>,
+              <Badge cls={s.risk}>{RISK_LABEL[s.risk]}</Badge>,
+              <Badge cls={s.val}>{VAL_LABEL[s.val]}</Badge>,
+              s.actions>0?<Badge cls={s.actions>=5?"cr":s.actions>=3?"mj":"lo"}>{s.actions}</Badge>:<span style={{color:C.t3}}>—</span>,
+            ]}/>)}/>
+          </Card>
+        </>}
+        {tab==="road"&&<Card>
+          <CardH dot="amber" title="CSV/CSA Validation Roadmap — 2025"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>toast("Roadmap exported","📋","t")}>Export</Btn></div></CardH>
+          <div style={{padding:16}}>
+            <div style={{display:"grid",gridTemplateColumns:"160px repeat(4,1fr)",gap:4,fontSize:11}}>
+              <div/>
+              {[{q:"Q1 Jan–Mar",now:false},{q:"Q2 Apr–Jun",now:true},{q:"Q3 Jul–Sep",now:false},{q:"Q4 Oct–Dec",now:false}].map(q=><div key={q.q} style={{textAlign:"center",padding:5,background:q.now?C.tdim:C.sur,border:`1px solid ${q.now?C.teal:C.b}`,borderRadius:5,color:q.now?C.teal:C.t3,fontWeight:700}}>{q.q}{q.now?" ← NOW":""}</div>)}
+              {[
+                {sys:"LIMS-02 (LabVantage)",bars:[{t:"Assessment ✓",c:C.grn,bg:C.gdim},{t:"Remediation ⚡",c:C.amb,bg:C.adim},{t:"Re-validation",c:C.blue,bg:C.bdim},{t:"",c:"",bg:""}]},
+                {sys:"MES-01 (Siemens)",bars:[{t:"",c:"",bg:""},{t:"IQ/OQ ⚡",c:C.red,bg:C.rdim},{t:"PQ + UAT",c:C.amb,bg:C.adim},{t:"Release ✓",c:C.grn,bg:C.gdim}]},
+                {sys:"ERP-01 (SAP)",bars:[{t:"Gap Assessment",c:C.blue,bg:C.bdim},{t:"Remediation",c:C.amb,bg:C.adim},{t:"Validation",c:C.blue,bg:C.bdim},{t:"",c:"",bg:""}]},
+              ].map(row=><>
+                <div key={row.sys} style={{padding:"7px 0",color:C.t2,fontWeight:600}}>{row.sys}</div>
+                {row.bars.map((bar,bi)=><div key={bi} style={{background:bar.bg||"transparent",borderRadius:4,margin:3,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:bar.c,minHeight:28,fontWeight:600}}>{bar.t}</div>)}
+              </>)}
+            </div>
+          </div>
+        </Card>}
+        {tab==="risk"&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Card><CardH dot="red" title="Risk Matrix — GxP Systems"/><div style={{padding:14}}>
+            <div style={{fontSize:11,color:C.t3,marginBottom:10}}>X-axis: Complexity · Y-axis: Patient Safety Impact</div>
+            <svg viewBox="0 0 280 200" fill="none" width="100%" height="200">
+              <rect x="30" y="10" width="70" height="52" rx="3" fill="rgba(16,201,138,.08)"/>
+              <rect x="100" y="10" width="70" height="52" rx="3" fill="rgba(244,166,35,.08)"/>
+              <rect x="170" y="10" width="90" height="52" rx="3" fill="rgba(240,82,82,.12)"/>
+              <rect x="30" y="62" width="70" height="52" rx="3" fill="rgba(244,166,35,.08)"/>
+              <rect x="100" y="62" width="70" height="52" rx="3" fill="rgba(244,166,35,.1)"/>
+              <rect x="170" y="62" width="90" height="52" rx="3" fill="rgba(240,82,82,.15)"/>
+              <rect x="30" y="114" width="70" height="52" rx="3" fill="rgba(244,166,35,.1)"/>
+              <rect x="100" y="114" width="70" height="52" rx="3" fill="rgba(240,82,82,.12)"/>
+              <rect x="170" y="114" width="90" height="52" rx="3" fill="rgba(240,82,82,.2)"/>
+              {[["Low",65,170],["Med",135,170],["High Complexity",215,170]].map(([l,x,y])=><text key={l} x={x} y={y} fill={C.t3} fontSize="9" textAnchor="middle">{l}</text>)}
+              {[["Low",18,36],["Med",18,88],["High",18,140]].map(([l,x,y])=><text key={l} x={x} y={y} fill={C.t3} fontSize="9" textAnchor="middle" transform={`rotate(-90,${x},${y})`}>{l}</text>)}
+              {[{n:"LMS",x:65,y:30,c:"rgba(16,201,138,.8)"},{n:"MES",x:185,y:25,c:"rgba(240,82,82,.9)"},{n:"LIMS",x:195,y:130,c:"rgba(240,82,82,.9)"},{n:"ERP",x:150,y:88,c:"rgba(244,166,35,.85)"},{n:"eDMS",x:65,y:88,c:"rgba(16,201,138,.75)"},{n:"CDS",x:200,y:88,c:"rgba(240,82,82,.85)"},{n:"QMS",x:120,y:30,c:"rgba(244,166,35,.8)"}].map(s=><>
+                <circle key={s.n+"c"} cx={s.x} cy={s.y} r="9" fill={s.c}/>
+                <text key={s.n+"t"} x={s.x} y={s.y+4} fill="white" fontSize="7" textAnchor="middle" fontWeight="700">{s.n}</text>
+              </>)}
+            </svg>
+          </div></Card>
+          <Card><CardH dot="amber" title="Part 11 / Annex 11 Gap Summary"/><div style={{padding:14,display:"flex",flexDirection:"column",gap:8}}>
+            {[{l:"Audit Trail Completeness",cls:"cr"},{l:"RBAC & Access Controls",cls:"cr"},{l:"E-Signature Binding",cls:"mj"},{l:"Backup & Restore Testing",cls:"mj"},{l:"Vendor Audit Trail Documentation",cls:"mn"}].map(g=>(
+              <div key={g.l} style={{display:"flex",justifyContent:"space-between",padding:"9px 11px",background:g.cls==="cr"?C.rdim:g.cls==="mj"?C.adim:C.bdim,border:`1px solid ${g.cls==="cr"?C.red:g.cls==="mj"?C.amb:C.blue}`,borderRadius:8}}>
+                <span style={{fontSize:12,fontWeight:600,color:g.cls==="cr"?C.red:g.cls==="mj"?C.amb:C.blue}}>{g.l}</span>
+                <Badge cls={g.cls}>{SEV_LABEL[g.cls]}</Badge>
+              </div>
+            ))}
+          </div></Card>
+        </div>}
+      </div>
+    </div>
+  </div>;
+}
+
+// ── SCREEN 6: AGI CONSOLE ────────────────────────────────
+function AgiScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const agiActive=Object.values(state.agi).filter(Boolean).length;
+  const pending=state.hitl.filter(h=>!h.done);
+  const approve=(id)=>{
+    const newHitl=state.hitl.map(h=>h.id===id?{...h,done:true}:{...h});
+    update({hitl:newHitl});
+    const item=state.hitl.find(h=>h.id===id);
+    toast(`HITL Approved: ${item.title}`,"✅","g","Action approved and logged in audit trail.");
+  };
+  const reject=(id)=>{
+    const newHitl=state.hitl.map(h=>h.id===id?{...h,done:true}:{...h});
+    update({hitl:newHitl});
+    const item=state.hitl.find(h=>h.id===id);
+    toast(`HITL Rejected: ${item.title}`,"✕","r","Rejection logged. AGI will recalibrate recommendation.");
+  };
+  const statusCol=agiActive===4?C.teal:agiActive>0?C.amb:C.red;
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={6} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="AGI & Autonomy Console" setSidebarOpen={setSidebarOpen}>
+        <span style={{fontSize:10,fontWeight:700,padding:"2px 10px",borderRadius:20,border:`1px solid ${statusCol}`,color:statusCol}}>{agiActive===4?"● ACTIVE":agiActive>0?`● ${agiActive}/4 ACTIVE`:"○ DISABLED"}</span>
+        <div style={{flex:1}}/>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:20}}>
+          {[{v:agiActive>0?"247":"0",l:"Insights Generated",col:C.teal,brd:C.teal},{v:agiActive>0?"84":"0",l:"Autonomous Actions",col:C.blue,brd:C.blue},{v:pending.length,l:"HITL Pending",col:C.amb,bg:C.adim,brd:C.amb},{v:"1",l:"Drift Alerts",col:C.t1,brd:C.b}].map(s=>(
+            <div key={s.l} style={{background:s.bg||C.card,border:`1px solid ${s.brd}`,borderRadius:16,padding:14}}><div style={{fontSize:10,textTransform:"uppercase",letterSpacing:.5,color:s.col,marginBottom:6}}>{s.l}</div><div style={{fontSize:28,fontWeight:700,fontFamily:"'DM Serif Display',serif",color:s.col}}>{s.v}</div></div>
+          ))}
+        </div>
+        <div className="two-col-grid" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+          <div>
+            <div style={{fontSize:12,fontWeight:700,color:C.t1,marginBottom:11}}>AGI Capabilities</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:11}}>
+              {[{key:"monitoring",icon:"📡",title:"Compliance Monitoring",sub:"Continuously monitors CAPA aging, audit trail gaps, DI exceptions, training delinquency.",badge:"Active",warn:false},
+               {key:"risk",icon:"⚖️",title:"Risk Prioritisation",sub:"ICH Q9-aligned scoring engine re-ranks CAPA/finding queues by patient safety impact.",badge:"Active",warn:false},
+               {key:"readiness",icon:"🎯",title:"Readiness Orchestration",sub:"Evidence kit checks, DIL simulation triggers, SME readiness mapping, SPoF alerts.",badge:"Active",warn:false},
+               {key:"drift",icon:"📉",title:"Drift Detection",sub:"Detects configuration changes, access creep, audit trail anomalies requiring review.",badge:"Drift Alert",warn:true}].map(cap=>(
+                <div key={cap.key} style={{background:C.card,border:`1px solid ${C.b}`,borderRadius:16,padding:14,position:"relative",overflow:"hidden",opacity:state.agi[cap.key]?1:.4,transition:"opacity .2s"}}>
+                  <div style={{position:"absolute",top:0,left:0,right:0,height:2,background:`linear-gradient(90deg,${cap.warn?C.amb:state.agi[cap.key]?C.teal:C.t3},transparent)`}}/>
+                  <div style={{position:"absolute",top:11,right:11,fontSize:9,fontWeight:700,padding:"2px 7px",borderRadius:20,background:state.agi[cap.key]?(cap.warn?C.adim:C.gdim):"rgba(255,255,255,.06)",color:state.agi[cap.key]?(cap.warn?C.amb:C.grn):C.t3}}>{state.agi[cap.key]?cap.badge:"Disabled"}</div>
+                  <div style={{fontSize:18,marginBottom:7}}>{cap.icon}</div>
+                  <div style={{fontSize:12,fontWeight:700,color:C.t1,marginBottom:3}}>{cap.title}</div>
+                  <div style={{fontSize:11,color:C.t3,lineHeight:1.5}}>{cap.sub}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div style={{fontSize:12,fontWeight:700,color:C.t1,marginBottom:11}}>Pending HITL Approvals <span style={{fontSize:9.5,fontWeight:700,padding:"2px 8px",borderRadius:20,background:C.adim,color:C.amb,marginLeft:5}}>{pending.length}</span></div>
+            {pending.length===0&&<div style={{background:C.gdim,border:`1px solid ${C.grn}`,borderRadius:9,padding:14,textAlign:"center",color:C.grn,fontSize:12,fontWeight:700}}>✅ All HITL items resolved</div>}
+            {pending.map(item=>(
+              <div key={item.id} style={{display:"flex",alignItems:"center",gap:9,background:C.card2,border:`1px solid ${C.b}`,borderRadius:9,padding:"9px 13px",marginBottom:8}}>
+                <div style={{width:30,height:30,borderRadius:8,background:item.green?C.gdim:C.adim,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,flexShrink:0}}>{item.icon}</div>
+                <div style={{flex:1}}><div style={{fontSize:12,fontWeight:700,color:C.t1}}>{item.title}</div><div style={{fontSize:10.5,color:C.t3}}>{item.sub}</div></div>
+                <div style={{display:"flex",gap:5}}>
+                  <Btn sm success onClick={()=>approve(item.id)}>✓ Approve</Btn>
+                  <Btn sm danger onClick={()=>reject(item.id)}>✕ Reject</Btn>
+                </div>
+              </div>
+            ))}
+            <div style={{marginTop:14,background:C.sur,border:`1px solid ${C.b}`,borderRadius:10,padding:12}}>
+              <div style={{fontSize:11,fontWeight:700,color:C.t2,marginBottom:7}}>Prohibited Autonomy — By Design</div>
+              <div style={{fontSize:11,color:C.t3,lineHeight:2}}><span style={{color:C.red}}>✕</span> Batch QP release or disposition<br/><span style={{color:C.red}}>✕</span> Final QA closure without approval<br/><span style={{color:C.red}}>✕</span> External regulator communications<br/><span style={{color:C.red}}>✕</span> Unsupervised learning on GxP data</div>
+            </div>
+          </div>
+        </div>
+        <Card>
+          <CardH title="AGI Activity Log"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>toast("Activity log exported","📋","t")}>Export</Btn></div></CardH>
+          <DT cols={["Timestamp","Type","Action","Domain","Confidence","HITL Required","Status"]} rows={[
+            ["Apr 9, 14:31",<Badge cls="op">Autonomous</Badge>,"CAPA-025 overdue alert → escalation queue","CAPA",<span style={{color:C.amb}}>High</span>,"Yes",<Badge cls="pd">Pending</Badge>],
+            ["Apr 9, 14:12",<Badge cls="mn">Assisted</Badge>,"Suggested RCA enhancement for CAPA-027","QMS",<span style={{color:C.teal}}>High</span>,"No",<Badge cls="cl">Acknowledged</Badge>],
+            ["Apr 9, 12:55",<Badge cls="op">Autonomous</Badge>,"Training delinquency alert — 4 staff","Training",<span style={{color:C.teal}}>High</span>,"Yes",state.hitl.find(h=>h.id===2)?.done?<Badge cls="cl">Done</Badge>:<Badge cls="pd">Pending</Badge>],
+            ["Apr 9, 10:08",<Badge cls="mn">Assisted</Badge>,"Evidence kit gap report generated","Readiness",<span style={{color:C.amb}}>Med</span>,"No",<Badge cls="cl">Used</Badge>],
+          ].map((r,i)=><DTR key={i} cells={r}/>)}/>
+        </Card>
+      </div>
+    </div>
+  </div>;
+}
+
+// ── SCREEN 7: EVIDENCE ───────────────────────────────────
+function EvidenceScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [selected,setSelected]=useState([0,1,4,6]);
+  const docs=[
+    {icon:"📋",name:"SOP-MFG-012 — Aseptic Process Control",meta:"Apr 2, 2025 · v4.2",tags:["SOP","Manufacturing"],ok:true},
+    {icon:"📊",name:"Batch Record — Lot BIO-2025-041",meta:"Mar 28, 2025 · Released",tags:["Batch","Approved"],ok:true},
+    {icon:"🔍",name:"Equipment Qualification — Bioreactor FR-03",meta:"Feb 14, 2025 · IQ/OQ/PQ",tags:["Qualification"],ok:true},
+    {icon:"⚠️",name:"Cleaning Validation Report Q1-2025",meta:"MISSING — Required for Pack",tags:["Missing"],ok:false},
+    {icon:"📉",name:"Environmental Monitoring Summary Q1",meta:"Apr 1, 2025 · Generated",tags:["Report","QC"],ok:true},
+    {icon:"🗂️",name:"Audit Trail Review — BIO-MFG-System",meta:"Mar 15, 2025 · Reviewed",tags:["Audit Trail","DI"],ok:true},
+    {icon:"📝",name:"Deviation Report — DEV-2025-008",meta:"Mar 22, 2025 · Closed",tags:["Deviation","Closed"],ok:true},
+    {icon:"⚠️",name:"Batch Disposition Record — Mar 2025",meta:"MISSING — Required for Pack",tags:["Missing"],ok:false},
+  ];
+  const packPct=Math.round((selected.filter(i=>docs[i].ok).length/6)*100);
+  const toggle=(i)=>{if(!docs[i].ok)return;setSelected(s=>s.includes(i)?s.filter(x=>x!==i):[...s,i]);};
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={7} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="Evidence & Document Workspace" setSidebarOpen={setSidebarOpen}>
+        <div style={{flex:1}}/>
+        <Btn pr onClick={()=>toast(`Evidence pack is ${packPct}% complete`,"📦",packPct>=100?"g":"a",packPct>=100?"All documents collected. Pack ready to export.":"3 documents still missing from this pack.")}>📦 Build Evidence Pack</Btn>
+        <Btn sm onClick={()=>openModal("uploadDoc")}>⬆ Upload</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        <div style={{background:`linear-gradient(135deg,rgba(0,212,177,.06),rgba(61,142,240,.04))`,border:`1px solid rgba(0,212,177,.15)`,borderRadius:16,padding:"13px 17px",marginBottom:14,display:"flex",alignItems:"center",gap:14}}>
+          <div style={{fontSize:11,fontWeight:700,color:C.teal}}>📦 MANUFACTURING WALKTHROUGH PACK</div>
+          <div style={{flex:1}}><PBar pct={packPct}/></div>
+          <div style={{fontSize:12,fontWeight:700,color:packPct>=100?C.grn:C.teal}}>{packPct}%</div>
+          <div style={{fontSize:11,color:C.t3}}>{docs.filter(d=>!d.ok).length} missing</div>
+          <Btn sm pr onClick={()=>toast("Pack export initiated","📦",packPct>=100?"g":"a")}>Export Pack</Btn>
+        </div>
+        <div style={{fontSize:12,fontWeight:700,color:C.t1,marginBottom:10}}>Manufacturing Area Documents — click to select/deselect</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:11}}>
+          {docs.map((d,i)=>{
+            const isSel=selected.includes(i);
+            return <div key={i} onClick={()=>toggle(i)} style={{background:!d.ok?C.rdim:isSel?C.tdim:C.card,border:`1px solid ${!d.ok?C.red:isSel?C.teal:C.b}`,borderRadius:10,padding:12,cursor:d.ok?"pointer":"default",display:"flex",flexDirection:"column",gap:7,transition:"all .12s"}}>
+              <div style={{fontSize:22}}>{d.icon}</div>
+              <div style={{fontSize:11.5,fontWeight:700,color:C.t1,lineHeight:1.3}}>{d.name}</div>
+              <div style={{fontSize:10,color:!d.ok?C.red:C.t3}}>{d.meta}</div>
+              <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>{d.tags.map(t=><span key={t} style={{fontSize:9,fontWeight:700,padding:"2px 6px",borderRadius:20,background:!d.ok?C.rdim:C.bdim,color:!d.ok?C.red:C.blue}}>{t}</span>)}</div>
+            </div>;
+          })}
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+// ── SCREEN 8: 483/WL ────────────────────────────────────
+function WlScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={8} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="FDA 483 / Warning Letter Support" setSidebarOpen={setSidebarOpen}>
+        <div style={{flex:1}}/>
+        <Btn sm onClick={()=>openModal("logEnforcement")}>+ Log Enforcement Action</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            {[
+              {title:"FDA 483 — Site B",sub:"Received: Feb 28, 2025 · 4 Observations",bs:[["cr","2 Critical"],["mj","2 Major"]],pct:60,pcol:"red",col:C.red,dim:C.rdim,badge:{cls:"cr",l:"Active"},overdue:"Response due: Mar 28 (OVERDUE)"},
+              {title:"EMA Inspection Finding — 2024",sub:"Received: Nov 5, 2024 · 3 Observations",bs:[["mj","1 Major"],["mn","2 Minor"]],pct:80,pcol:"amber",col:C.amb,dim:C.adim,badge:{cls:"mj",l:"Monitoring"}},
+              {title:"Internal Audit — Q4 2024",sub:"Completed: Dec 12, 2024 · All CAPAs closed",bs:[],pct:100,pcol:"teal",col:C.t2,dim:C.card,badge:{cls:"cl",l:"Closed"}},
+            ].map((item,i)=>(
+              <div key={i} onClick={()=>toast(`${item.title} opened`,"📋","t")} style={{background:item.dim,border:`1px solid ${item.col}`,borderRadius:16,padding:14,cursor:"pointer",transition:"transform .12s"}}>
+                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}><span style={{fontSize:13,fontWeight:700,color:item.col}}>{item.title}</span><Badge cls={item.badge.cls}>{item.badge.l}</Badge></div>
+                <div style={{fontSize:11.5,color:C.t2,marginBottom:6}}>{item.sub}</div>
+                <div style={{display:"flex",gap:6,marginBottom:item.overdue?9:0}}>{item.bs.map(([c,l],j)=><Badge key={j} cls={c}>{l}</Badge>)}</div>
+                {item.overdue&&<div style={{fontSize:10,color:C.red,marginBottom:4}}>{item.overdue}</div>}
+                <PBar pct={item.pct} col={item.pcol}/>
+              </div>
+            ))}
+          </div>
+          <Card>
+            <CardH dot="red" title="FDA 483 Detail — Feb 28, 2025"/>
+            <div style={{padding:14}}>
+              {[{sev:"Critical",obs:"Failure to ensure that audit trails for LIMS-02 are reviewed at defined intervals (21 CFR 211.22)"},{sev:"Critical",obs:"RBAC access controls for the MES system do not prevent users from modifying data after original entry (21 CFR Part 11)"}].map((obs,i)=>(
+                <div key={i} style={{marginBottom:12}}>
+                  <div style={{fontSize:11,color:C.t3,marginBottom:4}}>Observation {i+1} — {obs.sev}</div>
+                  <div style={{background:C.rdim,border:`1px solid rgba(240,82,82,.3)`,borderRadius:8,padding:10,fontSize:12,color:C.t2}}>{obs.obs}</div>
+                </div>
+              ))}
+              <div style={{marginBottom:14}}>
+                <div style={{fontSize:11,color:C.t3,marginBottom:4}}>Linked CAPAs</div>
+                <div style={{display:"flex",gap:6}}><Badge cls="op">CAPA-025</Badge><Badge cls="op">CAPA-026</Badge></div>
+              </div>
+              <div style={{display:"flex",gap:7}}>
+                <Btn sm pr onClick={()=>goto(4)}>Open RCA Workspace</Btn>
+                <Btn sm onClick={()=>openModal("generateResponse")}>Generate Response</Btn>
+                <Btn sm onClick={()=>toast("Linked CAPAs updated","🔄","g")}>Link to CAPAs</Btn>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+// ── SCREEN 9: GOVERNANCE ─────────────────────────────────
+function GovScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [tab,setTab]=useState("kpis");
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={9} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="Governance & KPIs" setSidebarOpen={setSidebarOpen}>
+        <div style={{flex:1}}/>
+        <Btn sm pr onClick={()=>toast("Governance report generated","📋","t")}>Generate Report</Btn>
+      </AppHeader>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px",background:C.bg}}>
+        <Tabs tabs={[{id:"kpis",label:"📊 KPIs"},{id:"raid",label:"⚠️ RAID Log"},{id:"reports",label:"📋 Reports"}]} active={tab} onChange={setTab}/>
+        {tab==="kpis"&&<>
+          <div className="kpi-grid" style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:12,marginBottom:18}}>
+            <KpiCard label="Overall Readiness" value="71" color="teal" pct={71}/>
+            <KpiCard label="Training Compliance" value="83%" delta="↑ +6% this month" deltaUp={true} color="green"/>
+            <KpiCard label="CAPA On-Time Rate" value="66%" delta="↓ target: 90%" deltaUp={false} color="amber"/>
+            <KpiCard label="Repeat Observations" value="22%" delta="↑ above threshold" deltaUp={false} color="red"/>
+            <KpiCard label="DI Review Coverage" value="71%" color="blue"/>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+            <Card><CardH title="Readiness Scorecard by Area"/><div style={{padding:14,display:"flex",flexDirection:"column",gap:10}}>
+              {[{l:"Manufacturing",p:68,col:"amber"},{l:"QC Laboratory",p:72,col:"amber"},{l:"Warehouse",p:85,col:"teal"},{l:"IT Systems & CSV",p:54,col:"red"},{l:"Utilities & Engineering",p:90,col:"teal"}].map(k=>(
+                <div key={k.l}><div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}><span style={{fontSize:12,color:C.t2}}>{k.l}</span><span style={{fontSize:12,fontWeight:700,color:{amber:C.amb,red:C.red,teal:C.teal}[k.col]}}>{k.p}%</span></div><PBar pct={k.p} col={k.col}/></div>
+              ))}
+            </div></Card>
+            <Card><CardH dot="amber" title="CAPA Timeliness Trend"/><div style={{padding:14}}>
+              <svg viewBox="0 0 260 130" fill="none" width="100%" height="130">
+                {[100,70,40].map(y=><line key={y} x1="0" y1={y} x2="260" y2={y} stroke={C.b} strokeWidth="1"/>)}
+                <path d="M0,85 L43,80 L86,75 L130,72 L173,68 L216,66 L260,62" stroke={C.teal} strokeWidth="2"/>
+                <path d="M0,60 L43,57 L86,55 L130,53 L173,50 L216,48 L260,46" stroke={C.blue} strokeWidth="2" strokeDasharray="5,3"/>
+                {[["Oct",3],["Nov",41],["Dec",80],["Jan",120],["Feb",161],["Mar",204],["Apr",244]].map(([m,x])=><text key={m} x={x} y="117" fill={C.t3} fontSize="8">{m}</text>)}
+                <circle cx="10" cy="10" r="3" fill={C.teal}/><text x="16" y="14" fill={C.t2} fontSize="9">Actual %</text>
+                <circle cx="80" cy="10" r="3" fill={C.blue}/><text x="86" y="14" fill={C.t2} fontSize="9">Target 90%</text>
+              </svg>
+            </div></Card>
+          </div>
+        </>}
+        {tab==="raid"&&<Card>
+          <CardH dot="red" title="RAID Log"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>openModal("addRaid")}>+ Add Item</Btn></div></CardH>
+          <DT cols={["Type","Description","Owner","Priority","Due","Status"]} rows={[
+            [<Badge cls="cr">Risk</Badge>,"Single SME ownership of critical DI actions","S. Chen",<Badge cls="hi">High</Badge>,<span style={{color:C.red}}>Apr 10</span>,<Badge cls="op">Open</Badge>],
+            [<Badge cls="mj">Issue</Badge>,"LIMS audit trail backlog — 47 days without review","J. Park",<Badge cls="hi">High</Badge>,<span style={{color:C.red}}>Apr 12</span>,<Badge cls="ov">Overdue</Badge>],
+            [<Badge cls="mn">Action</Badge>,"Complete DI gap assessment for CDS-01","M. Torres",<Badge cls="me">Med</Badge>,"Apr 20",<Badge cls="op">In Progress</Badge>],
+            [<Badge cls="cl">Decision</Badge>,"Prioritise MES validation ahead of ERP in Q2","Director",<Badge cls="me">Med</Badge>,"Apr 5",<Badge cls="cl">Agreed</Badge>],
+          ].map((r,i)=><DTR key={i} onClick={()=>toast("RAID item opened","⚠️","t")} cells={r}/>)}/>
+        </Card>}
+        {tab==="reports"&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <Card><CardH dot="blue" title="Report Templates"/><div style={{padding:14,display:"flex",flexDirection:"column",gap:8}}>
+            {[["🔍 Inspection Readiness Report",()=>toast("Inspection Readiness Report generated","📋","t")],["🔄 CAPA Status Report",()=>toast("CAPA Status Report generated","📋","t")],["📊 Management Review Pack",()=>toast("Management Review Pack generated","📋","t")],["💻 CSV/CSA Status Report",()=>toast("CSV/CSA Report generated","📋","t")],["🤖 AGI Activity Report",()=>toast("AGI Activity Report generated","📋","t")]].map(([l,fn],i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 12px",background:C.card2,border:`1px solid ${C.b}`,borderRadius:9}}>
+                <span style={{fontSize:12,fontWeight:600,color:C.t1}}>{l}</span>
+                <Btn sm pr onClick={fn}>Generate</Btn>
+              </div>
+            ))}
+          </div></Card>
+          <Card><CardH dot="green" title="Scheduled Reports"/><div style={{padding:14,display:"flex",flexDirection:"column",gap:8}}>
+            {[{t:"Weekly CAPA Summary",s:"Every Monday 08:00 · PDF · 3 recipients"},{t:"Monthly Governance Dashboard",s:"1st of month · PDF + XLSX · 8 recipients"}].map((r,i)=>(
+              <div key={i} style={{padding:"10px 12px",background:C.card2,border:`1px solid ${C.b}`,borderRadius:9}}>
+                <div style={{fontSize:12,fontWeight:600,color:C.t1,marginBottom:3}}>{r.t}</div>
+                <div style={{fontSize:11,color:C.t3,marginBottom:5}}>{r.s}</div>
+                <Badge cls="cl">Active</Badge>
+              </div>
+            ))}
+            <Btn sm onClick={()=>openModal("scheduleReport")} style={{marginTop:4}}>+ Schedule New Report</Btn>
+          </div></Card>
+        </div>}
+      </div>
+    </div>
+    <AgiRail state={state} toast={toast} goto={goto}/>
+  </div>;
+}
+
+// ── SCREEN 10: SETTINGS ──────────────────────────────────
+function SettingsScreen({state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen}){
+  const [tab,setTab]=useState("tenant");
+  const [localState,setLS]=useState({site:state.site,siteTag:state.siteTag,userName:state.userName,userRole:state.userRole,env:state.env});
+  const fws=[
+    {key:"cfr210",label:"21 CFR Part 210 — cGMP: General Provisions",sub:"Manufacturing, processing, packing and holding requirements",group:"FDA Regulations"},
+    {key:"cfr211",label:"21 CFR Part 211 — cGMP for Finished Pharmaceuticals",sub:"Personnel, equipment, records, laboratory controls",group:"FDA Regulations"},
+    {key:"part11",label:"21 CFR Part 11 — Electronic Records & Signatures",sub:"Audit trails, e-signatures, validated systems, access controls",group:"FDA Regulations"},
+    {key:"annex11",label:"EU GMP Annex 11 — Computerised Systems",sub:"System validation lifecycle, inventory, security, vendor management",group:"EU GMP Regulations"},
+    {key:"annex15",label:"EU GMP Annex 15 — Qualification and Validation",sub:"VMP, IQ/OQ/PQ protocols, change control, deviation management",group:"EU GMP Regulations"},
+    {key:"annex1",label:"EU GMP Annex 1 — Sterile Medicinal Products",sub:"Contamination control, aseptic processing, environmental monitoring",group:"EU GMP Regulations"},
+    {key:"ichq9",label:"ICH Q9 — Quality Risk Management",sub:"Science-based risk identification, analysis, communication and review",group:"ICH Guidelines"},
+    {key:"ichq10",label:"ICH Q10 — Pharmaceutical Quality System",sub:"Management responsibilities, process performance, CAPA",group:"ICH Guidelines"},
+    {key:"who",label:"WHO GMP — Main GMP Principles",sub:"Process/cleaning/analytical/method validation, qualification",group:"International"},
+    {key:"gamp5",label:"GAMP 5 (2nd Edition) — Computerised System Validation",sub:"Risk-based CSV lifecycle, SDLC, software categories",group:"International"},
+    {key:"mhra",label:"MHRA Data Integrity Guidance",sub:"ALCOA+, raw data, metadata, audit trail expectations",group:"International"},
+  ];
+  const fwGroups=[...new Set(fws.map(f=>f.group))];
+  const navItems=[["tenant","🏢 Tenant & Site"],["users","👥 Users & Roles"],["frameworks","📋 Regulatory Frameworks"],["agi","🤖 AGI Policy"],["security","🔒 Security"],["integrations","🔗 Integrations"]];
+  const toggleFw=(key)=>{
+    const newVal=!state.fw[key];
+    update({fw:{...state.fw,[key]:newVal}});
+    const affected=state.findings.filter(f=>f.fwKey===key).length;
+    const fwLabel=FW_NAMES[key]||key;
+    toast(`${fwLabel} ${newVal?"enabled":"disabled"}`,newVal?"✅":"⚠️",newVal?"g":"a",newVal?`Framework re-enabled. ${affected} findings restored to active scope in Gap Assessment.`:`${affected} findings excluded from Gap Assessment. Heatmap updated. Changes visible across all screens.`);
+  };
+  const toggleAgi=(key)=>{
+    const newVal=!state.agi[key];
+    update({agi:{...state.agi,[key]:newVal}});
+    const labels={monitoring:"Compliance Monitoring",risk:"Risk Prioritisation",readiness:"Readiness Orchestration",drift:"Drift Detection"};
+    toast(`AGI: ${labels[key]} ${newVal?"enabled":"disabled"}`,newVal?"🤖":"⚠️",newVal?"g":"a",newVal?"Capability reactivated. AGI Console, Dashboard rail, and all insights updated instantly.":"Capability paused. Dashboard AGI rail and AGI Console updated to reflect this change.");
+  };
+  const saveSettings=()=>{
+    update({site:localState.site,siteTag:localState.siteTag,userName:localState.userName,userRole:localState.userRole,env:localState.env,userInitials:localState.userName.split(" ").map(n=>n[0]).join("").toUpperCase().slice(0,2)});
+    toast("Settings saved","✅","g","Tenant name, user info, and environment updated across all screens.");
+  };
+  return <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden",height:"100%"}}>
+    <Sidebar active={10} state={state} goto={goto} isDark={isDark} toggleTheme={toggleTheme} setSidebarOpen={setSidebarOpen} sidebarOpen={sidebarOpen}/>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <AppHeader title="Settings & Administration" env={state.env}/>
+      <div style={{display:"flex",flex:1,minHeight:0,overflow:"hidden"}}>
+        <div style={{width:185,borderRight:`1px solid ${C.b}`,padding:"12px 0",flexShrink:0}}>
+          {navItems.map(([k,l])=><div key={k} onClick={()=>setTab(k)} style={{padding:"8px 15px",fontSize:12,color:tab===k?C.teal:C.t2,cursor:"pointer",borderLeft:`2px solid ${tab===k?C.teal:"transparent"}`,background:tab===k?C.tdim:"transparent",transition:"all .12s",display:"flex",alignItems:"center",gap:8}}>{l}</div>)}
+        </div>
+        <div style={{flex:1,overflowY:"auto",padding:"20px 20px 40px"}}>
+          {tab==="tenant"&&<>
+            <div style={{fontSize:15,fontWeight:700,color:C.t1,marginBottom:3}}>Tenant & Site Settings</div>
+            <div style={{fontSize:12,color:C.t3,marginBottom:18}}>Configure site metadata, regulatory scope, and environment. Changes propagate instantly across all screens.</div>
+            <Card style={{marginBottom:14}}>
+              <CardH title="Site Configuration"><div style={{marginLeft:"auto"}}><Btn sm pr onClick={saveSettings}>Save Changes</Btn></div></CardH>
+              <div style={{padding:"4px 16px"}}>
+                {[{l:"Site Name",k:"site"},{l:"Site Tag / Regulatory Scope",k:"siteTag"},{l:"Your Name",k:"userName"},{l:"Your Role",k:"userRole"}].map(f=>(
+                  <div key={f.k} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:`1px solid ${C.b}`}}>
+                    <div style={{fontSize:12.5,fontWeight:600,color:C.t1}}>{f.l}</div>
+                    <input value={localState[f.k]} onChange={e=>setLS({...localState,[f.k]:e.target.value})} style={{background:C.sur,border:`1px solid ${C.b}`,borderRadius:8,color:C.t1,padding:"5px 12px",fontFamily:"'DM Sans',sans-serif",fontSize:12,outline:"none",width:260}}/>
+                  </div>
+                ))}
+                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0"}}>
+                  <div><div style={{fontSize:12.5,fontWeight:600,color:C.t1}}>Environment</div><div style={{fontSize:11,color:C.t3}}>This platform runs on a single validated UAT environment</div></div>
+                  <span style={{fontSize:11,fontWeight:700,padding:"4px 14px",borderRadius:20,border:`1px solid ${C.teal}`,color:C.teal,background:C.tdim}}>UAT</span>
+                </div>
+              </div>
+            </Card>
+          </>}
+
+          {tab==="users"&&<>
+            <div style={{fontSize:15,fontWeight:700,color:C.t1,marginBottom:3}}>Users & Roles</div>
+            <div style={{fontSize:12,color:C.t3,marginBottom:18}}>Manage platform users, assign roles, and control GxP access flags.</div>
+            <Card>
+              <CardH dot="blue" title="User Register"><div style={{marginLeft:"auto"}}><Btn sm pr onClick={()=>openModal("inviteUser")}>+ Invite User</Btn></div></CardH>
+              <DT cols={["Name","Email","Role","GxP Access","Last Login","Status"]} rows={[
+                ["Sarah Chen","s.chen@biopharma.com",<Badge cls="op">Head of QA</Badge>,"✅ Full","Today 09:15",<Badge cls="cl">Active</Badge>],
+                ["James Park","j.park@biopharma.com",<Badge cls="mn">QA Manager</Badge>,"✅ Full","Today 08:44",<Badge cls="cl">Active</Badge>],
+                ["Maria Torres","m.torres@biopharma.com",<Badge cls="mn">CSV Lead</Badge>,"✅ Full","Apr 8, 17:20",<Badge cls="cl">Active</Badge>],
+                ["Peter Lee","p.lee@biopharma.com",<Badge cls="pd">QC Lead</Badge>,"⚠️ Limited","Apr 8, 14:05",<Badge cls="cl">Active</Badge>],
+                ["Audit Account","audit@external.com",<Badge cls="cr">Read-Only</Badge>,"👁 View Only","Apr 5, 11:00",<Badge cls="mj">Guest</Badge>],
+              ].map((r,i)=><DTR key={i} onClick={()=>toast("User profile opened","👤","t")} cells={r}/>)}/>
+            </Card>
+          </>}
+
+          {tab==="frameworks"&&<>
+            <div style={{fontSize:15,fontWeight:700,color:C.t1,marginBottom:3}}>Regulatory Framework Toggles</div>
+            <div style={{fontSize:12,color:C.t3,marginBottom:18,lineHeight:1.6}}>Enable or disable frameworks for this site. <strong style={{color:C.amb}}>Changes propagate immediately</strong> to Gap Assessment findings, Heatmap, and AGI risk scoring — visible across all screens instantly.</div>
+            {fwGroups.map(grp=>(
+              <Card key={grp} style={{marginBottom:14}}>
+                <CardH title={grp}/>
+                <div style={{padding:"4px 16px"}}>
+                  {fws.filter(f=>f.group===grp).map(f=>(
+                    <div key={f.key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:`1px solid ${C.b}`}}>
+                      <div><div style={{fontSize:12.5,fontWeight:600,color:C.t1}}>{f.label}</div><div style={{fontSize:11,color:C.t3,marginTop:2}}>{f.sub}</div></div>
+                      <Toggle on={state.fw[f.key]} onChange={()=>toggleFw(f.key)}/>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ))}
+          </>}
+
+          {tab==="agi"&&<>
+            <div style={{fontSize:15,fontWeight:700,color:C.t1,marginBottom:3}}>AGI Policy Settings</div>
+            <div style={{fontSize:12,color:C.t3,marginBottom:18,lineHeight:1.6}}>Control individual AGI capabilities. <strong style={{color:C.teal}}>Changes apply instantly</strong> — visible in the AGI Console, Dashboard insights rail, and all AGI panels across every screen.</div>
+            <Card style={{marginBottom:14}}>
+              <CardH title="Capability Toggles"/>
+              <div style={{padding:"4px 16px"}}>
+                {[{k:"monitoring",l:"Compliance Monitoring",s:"Autonomous monitoring of CAPA aging, audit trail gaps, DI exceptions, training delinquency"},{k:"risk",l:"Risk Prioritisation",s:"ICH Q9-aligned scoring engine that re-ranks CAPA and finding queues in real time"},{k:"readiness",l:"Readiness Orchestration",s:"Evidence kit checks, DIL simulation triggers, SME readiness mapping, single-point-of-failure alerts"},{k:"drift",l:"Drift Detection",s:"Detects configuration changes, access creep, and audit trail anomalies requiring validation review"}].map(cap=>(
+                  <div key={cap.k} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:`1px solid ${C.b}`}}>
+                    <div style={{flex:1,marginRight:20}}><div style={{fontSize:12.5,fontWeight:600,color:C.t1}}>{cap.l}</div><div style={{fontSize:11,color:C.t3,marginTop:2}}>{cap.s}</div></div>
+                    <Toggle on={state.agi[cap.k]} onChange={()=>toggleAgi(cap.k)}/>
+                  </div>
+                ))}
+              </div>
+            </Card>
+            <Card>
+              <CardH dot="amber" title="Confidence & Escalation"/>
+              <div style={{padding:16}}>
+                {[{l:"Minimum Confidence Threshold",s:"Below this, AGI shows insight but does not trigger autonomous actions",opts:["70%","80%","90%"],def:1},{l:"Auto-Escalation Window",s:"Time before an unresolved HITL item is escalated to next approver",opts:["12 hours","24 hours","48 hours"],def:1}].map(f=>(
+                  <div key={f.l} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:`1px solid ${C.b}`}}>
+                    <div><div style={{fontSize:12.5,fontWeight:600,color:C.t1}}>{f.l}</div><div style={{fontSize:11,color:C.t3,marginTop:2}}>{f.s}</div></div>
+                    <select defaultValue={f.opts[f.def]} onChange={e=>toast(`${f.l} set to ${e.target.value}`,"⚙️","t")} style={{background:C.sur,border:`1px solid ${C.b}`,borderRadius:8,color:C.t1,padding:"6px 12px",fontFamily:"'DM Sans',sans-serif",fontSize:12,outline:"none",cursor:"pointer"}}>{f.opts.map(o=><option key={o}>{o}</option>)}</select>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </>}
+
+          {tab==="security"&&<>
+            <div style={{fontSize:15,fontWeight:700,color:C.t1,marginBottom:3}}>Security Settings</div>
+            <div style={{fontSize:12,color:C.t3,marginBottom:18}}>Access control, session management, and audit logging configuration.</div>
+            <Card>
+              <CardH dot="red" title="Access Controls"/>
+              <div style={{padding:"4px 16px"}}>
+                {[{l:"Multi-Factor Authentication",s:"Require MFA for all platform access",on:true},{l:"SSO-Only Authentication",s:"Enforce SSO — disable password login for all users",on:true},{l:"Append-Only Audit Trail",s:"Immutable logging of all user and AGI actions (GxP requirement)",on:true},{l:"Session Timeout (30 min)",s:"Auto-logout after inactivity period",on:true}].map(f=>(
+                  <div key={f.l} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:`1px solid ${C.b}`}}>
+                    <div><div style={{fontSize:12.5,fontWeight:600,color:C.t1}}>{f.l}</div><div style={{fontSize:11,color:C.t3,marginTop:2}}>{f.s}</div></div>
+                    <Toggle on={f.on} onChange={()=>toast(`${f.l} toggled`,"🔒","t")}/>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </>}
+
+          {tab==="integrations"&&<>
+            <div style={{fontSize:15,fontWeight:700,color:C.t1,marginBottom:3}}>Integrations</div>
+            <div style={{fontSize:12,color:C.t3,marginBottom:18}}>Manage connections to external GxP systems. Data flows are read-only unless specified.</div>
+            <Card>
+              <CardH dot="blue" title="Connected Systems"><div style={{marginLeft:"auto"}}><Btn sm onClick={()=>openModal("addIntegration")}>+ Add Integration</Btn></div></CardH>
+              <DT cols={["System","Type","Connection","Last Sync","Status","Action"]} rows={[
+                ["Veeva Vault QMS","QMS","REST API","Today 14:22",<Badge cls="cl">Connected</Badge>,<Btn sm onClick={()=>toast("Veeva sync triggered","🔄","t")}>Sync</Btn>],
+                ["LabVantage LIMS","LIMS","REST API","Today 13:55",<Badge cls="mj">Partial</Badge>,<Btn sm onClick={()=>openModal("diagIntegration",{system:"LabVantage LIMS"})}>Diagnose</Btn>],
+                ["SAP ERP (GxP Module)","ERP","OData API","Today 10:00",<Badge cls="cl">Connected</Badge>,<Btn sm onClick={()=>toast("SAP sync triggered","🔄","t")}>Sync</Btn>],
+                ["Siemens MES","MES","Not configured","—",<Badge cls="nv">Disconnected</Badge>,<Btn sm pr onClick={()=>openModal("addIntegration")}>Configure</Btn>],
+                ["Empower CDS","CDS","Database read","Today 09:30",<Badge cls="cl">Connected</Badge>,<Btn sm onClick={()=>toast("CDS sync triggered","🔄","t")}>Sync</Btn>],
+              ].map((r,i)=><DTR key={i} cells={r}/>)}/>
+            </Card>
+          </>}
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+// ── TOAST SYSTEM ─────────────────────────────────────────
+function ToastSystem({toasts}){
+  const colMap={t:{bg:C.tdim,brd:C.teal,ic:C.teal},a:{bg:C.adim,brd:C.amb,ic:C.amb},r:{bg:C.rdim,brd:C.red,ic:C.red},g:{bg:C.gdim,brd:C.grn,ic:C.grn}};
+  const icons={t:"✅",a:"⚠️",r:"❌",g:"✅"};
+  return <div style={{position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",zIndex:9999,display:"flex",flexDirection:"column",alignItems:"center",gap:8,pointerEvents:"none",width:"max-content",maxWidth:"calc(100vw - 32px)"}}>
+    {toasts.map(t=>{
+      const col=colMap[t.col]||colMap.t;
+      const fallbackIcon=icons[t.col]||"ℹ️";
+      return <div key={t.id} style={{background:col.bg,border:`1px solid ${col.brd}`,borderRadius:12,padding:"11px 16px",boxShadow:"0 8px 32px rgba(0,0,0,.35)",display:"flex",alignItems:"flex-start",gap:11,animation:"toastDrop .35s cubic-bezier(.34,1.56,.64,1)",pointerEvents:"all",minWidth:280,maxWidth:400,backdropFilter:"blur(8px)"}}>
+        <div style={{width:34,height:34,borderRadius:9,background:"rgba(255,255,255,.08)",border:`1px solid ${col.brd}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>{t.icon||fallbackIcon}</div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:12.5,fontWeight:700,color:col.ic,marginBottom:t.sub?2:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{t.title}</div>
+          {t.sub&&<div style={{fontSize:11,color:C.t2,lineHeight:1.4}}>{t.sub}</div>}
+        </div>
+        <div style={{width:4,alignSelf:"stretch",borderRadius:4,background:col.brd,flexShrink:0}}/>
+      </div>;
+    })}
+  </div>;
+}
+
+// ── MODAL SHELL ───────────────────────────────────────────
+function Modal({title,icon,onClose,children,width=520}){
+  return <div onClick={e=>{if(e.target===e.currentTarget)onClose();}} style={{position:"fixed",inset:0,background:"rgba(4,8,16,.75)",backdropFilter:"blur(4px)",zIndex:800,display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+    <div style={{width,maxWidth:"100%",maxHeight:"88vh",background:C.card,border:`1px solid ${C.b}`,borderRadius:20,display:"flex",flexDirection:"column",boxShadow:"0 32px 80px rgba(0,0,0,.7)",animation:"modalIn .2s cubic-bezier(.34,1.36,.64,1)"}}>
+      <style>{`@keyframes modalIn{from{opacity:0;transform:scale(.93) translateY(12px)}to{opacity:1;transform:none}}`}</style>
+      <div style={{padding:"18px 22px",borderBottom:`1px solid ${C.b}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+        {icon&&<span style={{fontSize:20}}>{icon}</span>}
+        <span style={{fontSize:15,fontWeight:700,color:C.t1,flex:1}}>{title}</span>
+        <div onClick={onClose} style={{width:28,height:28,borderRadius:7,background:C.sur,border:`1px solid ${C.b}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",color:C.t3,fontSize:16,fontWeight:700}}>×</div>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 22px"}}>{children}</div>
+    </div>
+  </div>;
+}
+
+function MField({label,hint,children,required}){
+  return <div style={{marginBottom:16}}>
+    <div style={{display:"flex",gap:5,alignItems:"center",marginBottom:6}}>
+      <label style={{fontSize:12,fontWeight:700,color:C.t2}}>{label}</label>
+      {required&&<span style={{fontSize:10,color:C.red}}>*</span>}
+      {hint&&<span style={{fontSize:10.5,color:C.t3}}>— {hint}</span>}
+    </div>
+    {children}
+  </div>;
+}
+
+function MInput({placeholder,defaultValue,type="text"}){
+  return <input type={type} defaultValue={defaultValue} placeholder={placeholder} style={{width:"100%",height:38,background:C.sur,border:`1px solid ${C.b}`,borderRadius:8,color:C.t1,padding:"0 12px",fontFamily:"'DM Sans',sans-serif",fontSize:12.5,outline:"none"}}/>;
+}
+
+function MSelect({options,defaultValue}){
+  return <select defaultValue={defaultValue} style={{width:"100%",height:38,background:C.sur,border:`1px solid ${C.b}`,borderRadius:8,color:C.t1,padding:"0 12px",fontFamily:"'DM Sans',sans-serif",fontSize:12.5,outline:"none",cursor:"pointer"}}>
+    {options.map(o=><option key={Array.isArray(o)?o[0]:o} value={Array.isArray(o)?o[0]:o}>{Array.isArray(o)?o[1]:o}</option>)}
+  </select>;
+}
+
+function MTextarea({placeholder,rows=3}){
+  return <textarea placeholder={placeholder} rows={rows} style={{width:"100%",background:C.sur,border:`1px solid ${C.b}`,borderRadius:8,color:C.t1,padding:"10px 12px",fontFamily:"'DM Sans',sans-serif",fontSize:12.5,outline:"none",resize:"vertical"}}/>;
+}
+
+function MRow({children}){
+  return <div style={{display:"grid",gridTemplateColumns:`repeat(${children.length||2},1fr)`,gap:12}}>{children}</div>;
+}
+
+function MFooter({onClose,onSubmit,submitLabel="Save",submitCol="teal",danger}){
+  return <div style={{display:"flex",justifyContent:"flex-end",gap:9,marginTop:22,paddingTop:16,borderTop:`1px solid ${C.b}`}}>
+    <Btn onClick={onClose}>Cancel</Btn>
+    <button onClick={onSubmit} style={{height:36,padding:"0 20px",borderRadius:8,border:"none",background:danger?C.red:C.teal,color:"#040810",fontFamily:"'DM Sans',sans-serif",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>{submitLabel}</button>
+  </div>;
+}
+
+function MDivider({label}){
+  return <div style={{display:"flex",alignItems:"center",gap:10,margin:"18px 0 14px"}}>
+    <div style={{flex:1,height:1,background:C.b}}/>
+    <span style={{fontSize:10.5,fontWeight:700,color:C.t3,textTransform:"uppercase",letterSpacing:.6}}>{label}</span>
+    <div style={{flex:1,height:1,background:C.b}}/>
+  </div>;
+}
+
+// ── ALL MODAL CONTENT COMPONENTS ─────────────────────────
+
+function ModalInviteUser({onClose,toast}){
+  return <Modal title="Invite New User" icon="👥" onClose={onClose}>
+    <MRow><MField label="First Name" required><MInput placeholder="e.g. James"/></MField><MField label="Last Name" required><MInput placeholder="e.g. Park"/></MField></MRow>
+    <MField label="Email Address" required><MInput type="email" placeholder="name@biopharma.com"/></MField>
+    <MRow>
+      <MField label="Role"><MSelect options={["Head of QA","QA Manager","QC Lead","CSV Lead","Regulatory Affairs","Read-Only Auditor"]}/></MField>
+      <MField label="GxP Access Level"><MSelect options={[["full","Full Access"],["limited","Limited (No Closures)"],["readonly","View Only"]]}/></MField>
+    </MRow>
+    <MDivider label="Permissions"/>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>
+      {[["Gap Assessment","View & Edit"],["CAPA","View & Edit"],["CSV/CSA","View Only"],["AGI Console","Approve HITL"],["Evidence","View & Upload"],["Settings","No Access"]].map(([mod,def])=>(
+        <div key={mod} style={{background:C.sur,border:`1px solid ${C.b}`,borderRadius:9,padding:"9px 12px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span style={{fontSize:12,fontWeight:600,color:C.t1}}>{mod}</span>
+          <MSelect options={["View & Edit","View Only","Approve HITL","No Access"]}/>
+        </div>
+      ))}
+    </div>
+    <MDivider label="Notification Preferences"/>
+    <MRow>
+      <MField label="Send welcome email"><MSelect options={["Yes — immediately","Yes — after first login","No"]}/></MField>
+      <MField label="CAPA overdue alerts"><MSelect options={["Enabled","Digest only","Disabled"]}/></MField>
+    </MRow>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Invitation sent","📧","t","Welcome email dispatched. User will appear in the register once they accept.");onClose();}} submitLabel="Send Invitation"/>
+  </Modal>;
+}
+
+function ModalAddIntegration({onClose,toast}){
+  const [step,setStep]=useState(1);
+  const [selected,setSelected]=useState(null);
+  const systems=[
+    {n:"Veeva Vault QMS",icon:"🗄️",type:"QMS",auth:"OAuth 2.0",desc:"Connect to Veeva Vault for QMS document and CAPA sync"},
+    {n:"SAP S/4HANA",icon:"🔷",type:"ERP",auth:"OData API",desc:"Pull batch and procurement records from SAP GxP modules"},
+    {n:"Siemens Opcenter MES",icon:"⚙️",type:"MES",auth:"REST API",desc:"Batch record and deviation data from Siemens MES"},
+    {n:"Waters Empower CDS",icon:"🧪",type:"CDS",auth:"DB Read",desc:"Pull chromatography data and audit trail from Empower"},
+    {n:"Cornerstone LMS",icon:"🎓",type:"LMS",auth:"REST API",desc:"Training records and compliance completion data"},
+    {n:"Custom REST API",icon:"🔗",type:"Custom",auth:"API Key",desc:"Connect any GxP system with a REST endpoint"},
+  ];
+  return <Modal title="Add Integration" icon="🔗" onClose={onClose} width={600}>
+    {step===1&&<>
+      <div style={{fontSize:12,color:C.t3,marginBottom:16}}>Select a system to connect. All data flows are read-only unless explicitly configured.</div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:4}}>
+        {systems.map(s=>(
+          <div key={s.n} onClick={()=>setSelected(s)} style={{background:selected?.n===s.n?C.tdim:C.sur,border:`1px solid ${selected?.n===s.n?C.teal:C.b}`,borderRadius:11,padding:"12px 14px",cursor:"pointer",transition:"all .12s"}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:5}}>
+              <span style={{fontSize:18}}>{s.icon}</span>
+              <span style={{fontSize:12.5,fontWeight:700,color:selected?.n===s.n?C.teal:C.t1}}>{s.n}</span>
+              <span style={{fontSize:9.5,background:C.b,color:C.t3,padding:"2px 7px",borderRadius:20,marginLeft:"auto"}}>{s.type}</span>
+            </div>
+            <div style={{fontSize:11,color:C.t3}}>{s.desc}</div>
+          </div>
+        ))}
+      </div>
+      <MFooter onClose={onClose} onSubmit={()=>{if(!selected)return;setStep(2);}} submitLabel="Next: Configure →"/>
+    </>}
+    {step===2&&selected&&<>
+      <div style={{display:"flex",alignItems:"center",gap:10,background:C.tdim,border:`1px solid ${C.teal}`,borderRadius:9,padding:"9px 14px",marginBottom:18}}>
+        <span style={{fontSize:18}}>{selected.icon}</span>
+        <div><div style={{fontSize:13,fontWeight:700,color:C.teal}}>{selected.n}</div><div style={{fontSize:11,color:C.t3}}>Auth method: {selected.auth}</div></div>
+      </div>
+      <MField label="Base URL / Endpoint" required><MInput placeholder={`https://api.${selected.n.toLowerCase().replace(/\s/g,"")}.com/v1`}/></MField>
+      <MRow>
+        <MField label="API Key / Client ID" required><MInput placeholder="Enter API key" type="password"/></MField>
+        <MField label="Client Secret"><MInput placeholder="••••••••••••" type="password"/></MField>
+      </MRow>
+      <MRow>
+        <MField label="Sync Frequency"><MSelect options={["Every 15 minutes","Every hour","Every 6 hours","Daily","Manual only"]}/></MField>
+        <MField label="Data Scope"><MSelect options={["Read-only (recommended)","Read + Write","Full Access"]}/></MField>
+      </MRow>
+      <MDivider label="GxP Mapping"/>
+      <MRow>
+        <MField label="Map to GxP Domain"><MSelect options={["QMS","Data Integrity","Validation","Training","Environmental Monitoring"]}/></MField>
+        <MField label="Site Scope"><MSelect options={["Site B — Biologics","All Sites","Site A — Oral Solids","Site C — API"]}/></MField>
+      </MRow>
+      <MField label="Notes / Description"><MTextarea placeholder="e.g. Primary LIMS system for QC batch release — audit trail review required"/></MField>
+      <MFooter onClose={onClose} onSubmit={()=>{toast(`${selected.n} connected`,"🔗","t","Integration configured. First sync will run within the next 15 minutes.");onClose();}} submitLabel="Connect & Test"/>
+    </>}
+  </Modal>;
+}
+
+function ModalNewCapa({onClose,toast}){
+  return <Modal title="New CAPA" icon="🔄" onClose={onClose}>
+    <MRow>
+      <MField label="CAPA ID"><MInput defaultValue={`CAPA-0${30+Math.floor(Math.random()*10)}`}/></MField>
+      <MField label="Source" required><MSelect options={["FDA 483","Warning Letter","Internal Audit","EMA Inspection","Deviation","Customer Complaint","Management Review","Self-Inspection"]}/></MField>
+    </MRow>
+    <MField label="Description" required><MTextarea placeholder="Describe the non-conformance or observation that triggered this CAPA…" rows={3}/></MField>
+    <MRow>
+      <MField label="Risk Level" required><MSelect options={[["hi","High"],["me","Medium"],["lo","Low"]]}/></MField>
+      <MField label="Regulatory Framework"><MSelect options={["21 CFR Part 11","21 CFR 211","EU GMP Annex 11","ICH Q9","ICH Q10","WHO GMP","MHRA DI"]}/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Owner" required><MSelect options={["J. Park","M. Torres","S. Chen","P. Lee","A. Singh","HR Team","DI Lead"]}/></MField>
+      <MField label="Due Date" required><MInput type="date"/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Effectiveness Check Date"><MInput type="date"/></MField>
+      <MField label="Priority"><MSelect options={["P1 — Critical Path","P2 — High","P3 — Standard"]}/></MField>
+    </MRow>
+    <MDivider label="Root Cause Analysis"/>
+    <MField label="RCA Method"><MSelect options={["5-Why Analysis","Fishbone / Ishikawa","Fault Tree Analysis","FMEA","To be determined"]}/></MField>
+    <MField label="Initial Hypothesis"><MTextarea placeholder="Describe the suspected root cause…" rows={2}/></MField>
+    <MDivider label="AGI Assist"/>
+    <div style={{background:C.tdim,border:`1px solid ${C.teal}`,borderRadius:9,padding:"11px 14px",fontSize:11.5,color:C.t2,lineHeight:1.6}}>🤖 <strong style={{color:C.teal}}>AGI Suggestion:</strong> Based on the source and description, this CAPA should be linked to <strong>F-2025-002</strong> (RBAC Controls) and <strong>CAPA-026</strong>. Risk score: <span style={{color:C.red}}>High</span>. Recommended owner: M. Torres.</div>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("CAPA created","🔄","g","CAPA added to register. Owner notified via email.");onClose();}} submitLabel="Create CAPA"/>
+  </Modal>;
+}
+
+function ModalNewFinding({onClose,toast}){
+  return <Modal title="New Gap Finding" icon="⚠️" onClose={onClose}>
+    <MRow>
+      <MField label="Finding ID"><MInput defaultValue={`F-2025-00${8+Math.floor(Math.random()*5)}`}/></MField>
+      <MField label="Regulatory Framework" required><MSelect options={["21 CFR Part 11","21 CFR 211","EU GMP Annex 11","EU GMP Annex 15","ICH Q9","WHO GMP","MHRA DI","GAMP 5"]}/></MField>
+    </MRow>
+    <MField label="Regulatory Requirement" required><MInput placeholder="e.g. 21 CFR Part 11 §11.10(e) — Audit trail review"/></MField>
+    <MRow>
+      <MField label="Area / Department" required><MSelect options={["Manufacturing","QC Lab","IT Systems","Warehouse","Utilities","Quality","Regulatory Affairs"]}/></MField>
+      <MField label="Severity" required><MSelect options={[["cr","Critical"],["mj","Major"],["mn","Minor"]]}/></MField>
+    </MRow>
+    <MField label="Description of Gap"><MTextarea placeholder="Describe the specific gap, deficiency or observation…" rows={3}/></MField>
+    <MRow>
+      <MField label="Owner"><MSelect options={["J. Park","M. Torres","S. Chen","P. Lee","A. Singh","DI Lead"]}/></MField>
+      <MField label="Target Closure Date"><MInput type="date"/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Evidence Status"><MSelect options={[["va","Validated"],["pa","Partial Evidence"],["nv","No Evidence"]]}/></MField>
+      <MField label="Link to CAPA"><MSelect options={["None","CAPA-025","CAPA-026","CAPA-027","CAPA-028","Create new CAPA"]}/></MField>
+    </MRow>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Finding logged","⚠️","a","Finding added to Gap Assessment register.");onClose();}} submitLabel="Log Finding"/>
+  </Modal>;
+}
+
+function ModalAddSystem({onClose,toast}){
+  return <Modal title="Add GxP System" icon="💻" onClose={onClose}>
+    <MRow>
+      <MField label="System Name" required><MInput placeholder="e.g. LIMS-03 (LabVantage 8.2)"/></MField>
+      <MField label="System Type" required><MSelect options={["LIMS","QMS","ERP","MES","CDS","LMS","eDMS","SCADA","Other"]}/></MField>
+    </MRow>
+    <MField label="Vendor / Application"><MInput placeholder="e.g. Waters, SAP, Veeva, LabVantage…"/></MField>
+    <MRow>
+      <MField label="Version / Release"><MInput placeholder="e.g. v8.2.1"/></MField>
+      <MField label="Environment"><MSelect options={["Production","UAT/Validation","Development","Retired"]}/></MField>
+    </MRow>
+    <MDivider label="GxP Classification"/>
+    <MRow>
+      <MField label="GxP Relevance"><MSelect options={[["direct","Direct — Batch Release"],["direct_qms","Direct — QMS Records"],["indirect","Indirect — Procurement/Support"],["none","Non-GxP"]]}/></MField>
+      <MField label="Patient Safety Risk"><MSelect options={[["hi","High"],["me","Medium"],["lo","Low"]]}/></MField>
+    </MRow>
+    <MRow>
+      <MField label="21 CFR Part 11 / Annex 11 Status"><MSelect options={[["cr","Gaps Found — Critical"],["mj","Partial Compliance"],["cl","Compliant"]]}/></MField>
+      <MField label="Current Validation State"><MSelect options={[["nv","Not Validated"],["pa","Partial / In Progress"],["va","Validated"]]}/></MField>
+    </MRow>
+    <MField label="Owner / System Administrator"><MSelect options={["M. Torres (CSV Lead)","J. Park (QA Manager)","IT Department","External Vendor"]}/></MField>
+    <MField label="Notes"><MTextarea placeholder="Additional context, known issues, or remediation plans…"/></MField>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("System added","💻","t","System added to CSV/CSA inventory. Risk assessment queued.");onClose();}} submitLabel="Add to Inventory"/>
+  </Modal>;
+}
+
+function ModalScheduleSession({onClose,toast}){
+  return <Modal title="Schedule Training Session" icon="📅" onClose={onClose}>
+    <MField label="Session Title" required><MInput placeholder="e.g. Mock Inspection Simulation #2"/></MField>
+    <MRow>
+      <MField label="Session Type"><MSelect options={["Mock Inspection","Back-Room Coaching","SME Q&A Workshop","DIL Evidence Handling","GMP Refresher","Data Integrity Training","Custom"]}/></MField>
+      <MField label="Format"><MSelect options={["In-person — War Room","Virtual — Teams/Zoom","Hybrid","e-Learning Module"]}/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Date" required><MInput type="date"/></MField>
+      <MField label="Time"><MInput type="time" defaultValue="09:00"/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Duration"><MSelect options={["1 hour","2 hours","3 hours","Half day","Full day"]}/></MField>
+      <MField label="Location / Link"><MInput placeholder="War Room 2B or Teams link"/></MField>
+    </MRow>
+    <MDivider label="Attendees"/>
+    <MField label="Target Audience"><MSelect options={["All QA/QC","Manufacturing SMEs","CSV / IT Team","All Staff","Selected individuals","Head of QA + Managers"]}/></MField>
+    <MField label="Mandatory Attendees"><MInput placeholder="e.g. J. Park, M. Torres, S. Chen"/></MField>
+    <MField label="Facilitator / Trainer"><MSelect options={["S. Chen (Head of QA)","J. Park (QA Manager)","External Consultant","Regulatory Affairs Lead"]}/></MField>
+    <MDivider label="Notifications"/>
+    <MRow>
+      <MField label="Send calendar invite"><MSelect options={["Yes — immediately","Yes — 1 week before","No"]}/></MField>
+      <MField label="Reminder"><MSelect options={["1 day before","3 days before","1 week before","None"]}/></MField>
+    </MRow>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Session scheduled","📅","g","Calendar invites sent. Session added to Training Matrix.");onClose();}} submitLabel="Schedule Session"/>
+  </Modal>;
+}
+
+function ModalLogEnforcement({onClose,toast}){
+  return <Modal title="Log Enforcement Action" icon="📋" onClose={onClose} width={580}>
+    <MRow>
+      <MField label="Action Type" required><MSelect options={["FDA 483 Observation","Warning Letter","EMA Inspection Finding","MHRA Inspection Finding","WHO Inspection","Internal Audit Finding","Self-Inspection Finding"]}/></MField>
+      <MField label="Regulatory Body"><MSelect options={["FDA","EMA","MHRA","WHO","TGA","Health Canada","ANVISA","PMDA","Internal"]}/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Reference Number"><MInput placeholder="e.g. 483-2025-SiteB-001"/></MField>
+      <MField label="Date Received" required><MInput type="date"/></MField>
+    </MRow>
+    <MField label="Title / Summary" required><MInput placeholder="e.g. Failure to review audit trails at defined intervals"/></MField>
+    <MField label="Full Observation Text"><MTextarea placeholder="Paste the full regulatory observation text here…" rows={4}/></MField>
+    <MRow>
+      <MField label="Severity"><MSelect options={[["cr","Critical Observation"],["mj","Major Observation"],["mn","Minor Observation"]]}/></MField>
+      <MField label="Response Due Date"><MInput type="date"/></MField>
+    </MRow>
+    <MDivider label="Linkage"/>
+    <MRow>
+      <MField label="Link to CAPA"><MSelect options={["None — create new","CAPA-025","CAPA-026","CAPA-027","CAPA-028"]}/></MField>
+      <MField label="Lead Responder"><MSelect options={["S. Chen (Head of QA)","J. Park (QA Manager)","Regulatory Affairs","M. Torres (CSV Lead)"]}/></MField>
+    </MRow>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Enforcement action logged","📋","g","Action added to 483/WL tracker. Response timeline activated.");onClose();}} submitLabel="Log Action"/>
+  </Modal>;
+}
+
+function ModalAddRaid({onClose,toast}){
+  return <Modal title="Add RAID Item" icon="⚠️" onClose={onClose}>
+    <MRow>
+      <MField label="Item Type" required><MSelect options={[["risk","Risk"],["issue","Issue"],["action","Action"],["decision","Decision"]]}/></MField>
+      <MField label="Priority"><MSelect options={[["hi","High"],["me","Medium"],["lo","Low"]]}/></MField>
+    </MRow>
+    <MField label="Description" required><MTextarea placeholder="Describe the risk, issue, action or decision…" rows={3}/></MField>
+    <MRow>
+      <MField label="Owner" required><MSelect options={["S. Chen","J. Park","M. Torres","P. Lee","A. Singh","Director","HR Team"]}/></MField>
+      <MField label="Due Date"><MInput type="date"/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Probability (for risks)"><MSelect options={["High — likely","Medium — possible","Low — unlikely","N/A"]}/></MField>
+      <MField label="Impact (for risks)"><MSelect options={["Critical — patient safety","High — compliance","Medium — operations","Low — minor"]}/></MField>
+    </MRow>
+    <MField label="Mitigation / Response Plan"><MTextarea placeholder="Describe the mitigation strategy or planned action…"/></MField>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("RAID item added","⚠️","t","Item logged in RAID register.");onClose();}} submitLabel="Add to RAID Log"/>
+  </Modal>;
+}
+
+function ModalUploadDoc({onClose,toast}){
+  const [dragging,setDragging]=useState(false);
+  return <Modal title="Upload Document" icon="⬆️" onClose={onClose}>
+    <div onDragOver={e=>{e.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);toast("File received","📄","t","Document queued for metadata tagging.");}}
+      style={{border:`2px dashed ${dragging?C.teal:C.b}`,borderRadius:12,padding:"32px 20px",textAlign:"center",background:dragging?C.tdim:"transparent",marginBottom:16,cursor:"pointer",transition:"all .15s"}}>
+      <div style={{fontSize:30,marginBottom:10}}>📄</div>
+      <div style={{fontSize:13,fontWeight:700,color:C.t1,marginBottom:4}}>Drag & drop files here</div>
+      <div style={{fontSize:11.5,color:C.t3,marginBottom:12}}>PDF, DOCX, XLSX, CSV — max 50MB per file</div>
+      <Btn sm onClick={()=>toast("File browser opened","📁","t")}>Browse Files</Btn>
+    </div>
+    <MField label="Document Title" required><MInput placeholder="e.g. SOP-QC-017 — Audit Trail Review Procedure"/></MField>
+    <MRow>
+      <MField label="Document Type"><MSelect options={["SOP","Batch Record","Qualification Report","Validation Protocol","Audit Trail Report","Deviation Report","CAPA Evidence","Training Record","Other"]}/></MField>
+      <MField label="Version"><MInput placeholder="e.g. v2.1"/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Area / Department"><MSelect options={["Manufacturing","QC Lab","IT Systems","Warehouse","Quality","Regulatory"]}/></MField>
+      <MField label="GxP Relevance"><MSelect options={["Direct — Batch Release","Direct — QMS Records","Indirect","Non-GxP"]}/></MField>
+    </MRow>
+    <MField label="Link to Evidence Pack"><MSelect options={["Manufacturing Walkthrough Pack","IT/CSV Evidence Pack","Training Evidence Pack","None"]}/></MField>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Document uploaded","📄","g","Document indexed and linked to evidence workspace.");onClose();}} submitLabel="Upload & Tag"/>
+  </Modal>;
+}
+
+function ModalScheduleReport({onClose,toast}){
+  return <Modal title="Schedule Automated Report" icon="📅" onClose={onClose}>
+    <MField label="Report Name" required><MInput placeholder="e.g. Weekly CAPA Status Summary"/></MField>
+    <MField label="Report Template"><MSelect options={["Inspection Readiness Report","CAPA Status Report","Management Review Pack","CSV/CSA Status Report","AGI Activity Report","Gap Assessment Summary","Full Governance Dashboard"]}/></MField>
+    <MDivider label="Schedule"/>
+    <MRow>
+      <MField label="Frequency"><MSelect options={["Daily","Weekly","Bi-weekly","Monthly","Quarterly","On-demand only"]}/></MField>
+      <MField label="Day / Time"><MSelect options={["Monday 08:00","Monday 17:00","Friday 08:00","1st of Month 08:00","Last Day of Month"]}/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Format"><MSelect options={["PDF","PDF + Excel","Excel only","HTML email"]}/></MField>
+      <MField label="Start Date"><MInput type="date"/></MField>
+    </MRow>
+    <MDivider label="Distribution"/>
+    <MField label="Recipients (email addresses)"><MTextarea placeholder="s.chen@biopharma.com&#10;j.park@biopharma.com&#10;director@biopharma.com" rows={3}/></MField>
+    <MRow>
+      <MField label="Include AGI Summary"><MSelect options={["Yes — full section","Yes — headline only","No"]}/></MField>
+      <MField label="Include Heatmap"><MSelect options={["Yes","No"]}/></MField>
+    </MRow>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Report scheduled","📊","g","Automated report configured. First delivery on next scheduled date.");onClose();}} submitLabel="Schedule Report"/>
+  </Modal>;
+}
+
+function ModalAddTask({onClose,toast}){
+  return <Modal title="Add Roadmap Task" icon="✅" onClose={onClose}>
+    <MField label="Task Title" required><MInput placeholder="e.g. Complete DI gap assessment for CDS-01"/></MField>
+    <MRow>
+      <MField label="Category"><MSelect options={["People","Data","Process","Systems","Documentation","Training"]}/></MField>
+      <MField label="Phase / Sprint"><MSelect options={["⚡ Immediate (0–30d)","🔶 Mid-term (31–60d)","✅ Long-term (61–90d)"]}/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Owner"><MSelect options={["S. Chen","J. Park","M. Torres","P. Lee","A. Singh","DI Lead","HR Team","All QA"]}/></MField>
+      <MField label="Priority"><MSelect options={[["red","P1 — Critical"],["amber","P2 — High"],["green","P3 — Standard"]]}/></MField>
+    </MRow>
+    <MRow>
+      <MField label="Due Date"><MInput type="date"/></MField>
+      <MField label="Linked to CAPA / Finding"><MSelect options={["None","CAPA-025","CAPA-026","F-2025-001","F-2025-002"]}/></MField>
+    </MRow>
+    <MField label="Notes"><MTextarea placeholder="Additional context or success criteria…"/></MField>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Task added to roadmap","✅","g","Task added to Inspection Readiness roadmap.");onClose();}} submitLabel="Add Task"/>
+  </Modal>;
+}
+
+function ModalGenerateResponse({onClose,toast}){
+  return <Modal title="Generate Regulatory Response" icon="📝" onClose={onClose} width={600}>
+    <div style={{background:C.rdim,border:`1px solid ${C.red}`,borderRadius:9,padding:"10px 14px",marginBottom:16,fontSize:11.5,color:C.t2}}>
+      <span style={{color:C.red,fontWeight:700}}>Responding to:</span> FDA 483 — Site B (Feb 28, 2025) · 4 Observations · Response due: Mar 28 (OVERDUE)
+    </div>
+    <MRow>
+      <MField label="Response Type"><MSelect options={["Full Written Response","Interim Response","Commitment Letter","Corrective Action Plan"]}/></MField>
+      <MField label="Response Due Date"><MInput type="date"/></MField>
+    </MRow>
+    <MDivider label="Observations to Address"/>
+    {[{id:"Obs 1",txt:"Audit trail review procedure — LIMS-02"},{id:"Obs 2",txt:"RBAC access controls — MES system"},{id:"Obs 3",txt:"Training delinquency — QC staff"},{id:"Obs 4",txt:"Deviation trending documentation"}].map(obs=>(
+      <div key={obs.id} style={{background:C.sur,border:`1px solid ${C.b}`,borderRadius:9,padding:"10px 13px",marginBottom:8}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:7}}>
+          <span style={{fontSize:12,fontWeight:700,color:C.t1}}>{obs.id}: {obs.txt}</span>
+          <Badge cls="op">Draft</Badge>
+        </div>
+        <MTextarea placeholder={`Describe your corrective action for: ${obs.txt}…`} rows={2}/>
+      </div>
+    ))}
+    <MDivider label="AGI Draft Assist"/>
+    <div style={{background:C.tdim,border:`1px solid ${C.teal}`,borderRadius:9,padding:"11px 14px",fontSize:11.5,color:C.t2,marginBottom:4}}>
+      🤖 <strong style={{color:C.teal}}>AGI can draft initial response language</strong> based on linked CAPAs and evidence. This should always be reviewed by QA before submission.
+    </div>
+    <MRow>
+      <MField label="Auto-draft from CAPA data"><MSelect options={["Yes — use CAPA-025 & CAPA-026","No — manual entry only"]}/></MField>
+      <MField label="Tone / Style"><MSelect options={["Formal regulatory","Concise & factual","Detailed with evidence refs"]}/></MField>
+    </MRow>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Response draft generated","📝","g","Draft response saved. Ready for QA review and submission.");onClose();}} submitLabel="Generate Draft"/>
+  </Modal>;
+}
+
+function ModalNewIntegrationDiag({onClose,toast,system}){
+  return <Modal title={`Diagnose: ${system||"Integration"}`} icon="🔧" onClose={onClose}>
+    <div style={{display:"flex",flexDirection:"column",gap:9,marginBottom:16}}>
+      {[{check:"API Endpoint reachable",ok:true},{check:"Authentication token valid",ok:true},{check:"Audit trail read permissions",ok:false,err:"403 Forbidden — scope missing: audit_trail:read"},{check:"Last successful sync",ok:false,err:"Sync failed 6 hours ago — timeout after 30s"},{check:"Data schema compatible",ok:true}].map(c=>(
+        <div key={c.check} style={{display:"flex",alignItems:"center",gap:10,background:c.ok?C.gdim:C.rdim,border:`1px solid ${c.ok?C.grn:C.red}`,borderRadius:9,padding:"9px 13px"}}>
+          <span style={{fontSize:16}}>{c.ok?"✅":"❌"}</span>
+          <div style={{flex:1}}><div style={{fontSize:12,fontWeight:700,color:c.ok?C.grn:C.red}}>{c.check}</div>{c.err&&<div style={{fontSize:11,color:C.t3}}>{c.err}</div>}</div>
+        </div>
+      ))}
+    </div>
+    <MDivider label="Recommended Fix"/>
+    <div style={{background:C.adim,border:`1px solid ${C.amb}`,borderRadius:9,padding:"11px 14px",fontSize:12,color:C.t2,lineHeight:1.6}}>
+      <strong style={{color:C.amb}}>2 issues found.</strong> To resolve:<br/>
+      1. Update API scope to include <code style={{background:C.b,padding:"1px 5px",borderRadius:4,fontSize:11}}>audit_trail:read</code><br/>
+      2. Increase sync timeout to 60s or switch to async polling
+    </div>
+    <MFooter onClose={onClose} onSubmit={()=>{toast("Diagnostics re-run","🔧","t","Re-checking connection…");onClose();}} submitLabel="Re-run Diagnostics"/>
+  </Modal>;
+}
+
+// ── MAIN APP ─────────────────────────────────────────────
+function App(){
+  const [state,setStateRaw]=useState(initial);
+  const [screen,setScreen]=useState(0);
+  const [toasts,setToasts]=useState([]);
+  const [modal,setModal]=useState(null);
+  const [isDark,setIsDark]=useState(true);
+  const [sidebarOpen,setSidebarOpen]=useState(false);
+  const update=useCallback((patch)=>setStateRaw(s=>({...s,...patch})),[]);
+  const goto=useCallback((n)=>{setScreen(n);setSidebarOpen(false);},[]);
+  const toast=useCallback((title,icon,col,sub)=>{
+    const id=Date.now()+Math.random();
+    setToasts(t=>[...t,{id,title,icon,col,sub}]);
+    setTimeout(()=>setToasts(t=>t.filter(x=>x.id!==id)),4000);
+  },[]);
+  const openModal=useCallback((type,props={})=>setModal({type,props}),[]);
+  const closeModal=useCallback(()=>setModal(null),[]);
+  const toggleTheme=useCallback(()=>setIsDark(d=>!d),[]);
+
+  const screens=[LoginScreen,DashboardScreen,InspectionScreen,GapScreen,QmsScreen,CsvScreen,AgiScreen,EvidenceScreen,WlScreen,GovScreen,SettingsScreen];
+  const ActiveScreen=screens[screen];
+  const screenProps={state,update,goto,toast,openModal,isDark,toggleTheme,setSidebarOpen,sidebarOpen};
+
+  const THEME_CSS = isDark ? `
+    :root {
+      --c-bg:#070D1A; --c-sb:#0A1120; --c-sur:#0D1726; --c-card:#111D2E; --c-card2:#152235;
+      --c-b:#1C2A40; --c-b2:#223248;
+      --c-teal:#00D4B1; --c-teal2:#009E85; --c-tdim:rgba(0,212,177,.13); --c-tglow:rgba(0,212,177,.22);
+      --c-blue:#3D8EF0; --c-bdim:rgba(61,142,240,.13);
+      --c-amb:#F4A623; --c-adim:rgba(244,166,35,.13);
+      --c-red:#F05252; --c-rdim:rgba(240,82,82,.13);
+      --c-grn:#10C98A; --c-gdim:rgba(16,201,138,.13);
+      --c-pur:#9B6CF5; --c-pdim:rgba(155,108,245,.13);
+      --c-t1:#EDF2F8; --c-t2:#8FA3C0; --c-t3:#4D6480;
+    }` : `
+    :root {
+      --c-bg:#F1F5F9; --c-sb:#FFFFFF; --c-sur:#FFFFFF; --c-card:#FFFFFF; --c-card2:#F8FAFC;
+      --c-b:#E2E8F0; --c-b2:#CBD5E0;
+      --c-teal:#00897B; --c-teal2:#00695C; --c-tdim:rgba(0,137,123,.1); --c-tglow:rgba(0,137,123,.18);
+      --c-blue:#1D4ED8; --c-bdim:rgba(29,78,216,.1);
+      --c-amb:#B45309; --c-adim:rgba(180,83,9,.1);
+      --c-red:#DC2626; --c-rdim:rgba(220,38,38,.08);
+      --c-grn:#059669; --c-gdim:rgba(5,150,105,.1);
+      --c-pur:#6D28D9; --c-pdim:rgba(109,40,217,.1);
+      --c-t1:#0F172A; --c-t2:#475569; --c-t3:#94A3B8;
+    }`;
+
+  return <div style={{fontFamily:"'DM Sans',sans-serif",background:"var(--c-bg)",color:"var(--c-t1)",fontSize:13,lineHeight:1.5,height:"100vh",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+    <style>{`
+      @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+      *{box-sizing:border-box;margin:0;padding:0}
+      ${THEME_CSS}
+      @keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+      @keyframes toastDrop{from{opacity:0;transform:translateY(-18px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+      @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(.85)}}
+      @keyframes modalIn{from{opacity:0;transform:scale(.93) translateY(12px)}to{opacity:1;transform:none}}
+      @keyframes floatIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+      ::-webkit-scrollbar{width:5px;height:5px}
+      ::-webkit-scrollbar-track{background:transparent}
+      ::-webkit-scrollbar-thumb{background:var(--c-b);border-radius:4px}
+      input,select,textarea{caret-color:var(--c-teal)}
+      input:focus,select:focus,textarea:focus{border-color:var(--c-teal)!important;box-shadow:0 0 0 3px var(--c-tdim)!important;outline:none}
+      .sidebar{transition:transform .25s cubic-bezier(.4,0,.2,1)}
+      .hamburger{display:none!important}
+      .mobile-only{display:none!important}
+      .sidebar-overlay{display:none}
+      @media(max-width:900px){
+        .sidebar{position:fixed!important;top:0;left:0;bottom:0;z-index:200;height:100vh!important;transform:translateX(-100%);box-shadow:4px 0 24px rgba(0,0,0,.4)}
+        .sidebar.sb-open{transform:translateX(0)!important}
+        .sidebar-overlay{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:199;backdrop-filter:blur(2px)}
+        .hamburger{display:flex!important}
+        .mobile-only{display:flex!important}
+        .agi-rail{display:none!important}
+        .heatmap-grid{grid-template-columns:80px repeat(5,1fr)!important}
+      }
+      @media(max-width:600px){
+        .kpi-grid{grid-template-columns:1fr 1fr!important}
+        .two-col-grid{grid-template-columns:1fr!important}
+        .four-col-grid{grid-template-columns:1fr 1fr!important}
+        .doc-grid{grid-template-columns:1fr 1fr!important}
+      }
+    `}</style>
+
+    {/* Mobile sidebar overlay */}
+    {sidebarOpen&&<div className="sidebar-overlay" onClick={()=>setSidebarOpen(false)}/>}
+
+    {/* App content — screens handle their own layout */}
+    <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
+      <ActiveScreen {...screenProps}/>
+    </div>
+
+    <ToastSystem toasts={toasts}/>
+
+    {/* MODAL RENDERER */}
+    {modal?.type==="inviteUser"&&<ModalInviteUser onClose={closeModal} toast={toast}/>}
+    {modal?.type==="addIntegration"&&<ModalAddIntegration onClose={closeModal} toast={toast}/>}
+    {modal?.type==="diagIntegration"&&<ModalNewIntegrationDiag onClose={closeModal} toast={toast} system={modal.props.system}/>}
+    {modal?.type==="newCapa"&&<ModalNewCapa onClose={closeModal} toast={toast}/>}
+    {modal?.type==="newFinding"&&<ModalNewFinding onClose={closeModal} toast={toast}/>}
+    {modal?.type==="addSystem"&&<ModalAddSystem onClose={closeModal} toast={toast}/>}
+    {modal?.type==="scheduleSession"&&<ModalScheduleSession onClose={closeModal} toast={toast}/>}
+    {modal?.type==="logEnforcement"&&<ModalLogEnforcement onClose={closeModal} toast={toast}/>}
+    {modal?.type==="addRaid"&&<ModalAddRaid onClose={closeModal} toast={toast}/>}
+    {modal?.type==="uploadDoc"&&<ModalUploadDoc onClose={closeModal} toast={toast}/>}
+    {modal?.type==="scheduleReport"&&<ModalScheduleReport onClose={closeModal} toast={toast}/>}
+    {modal?.type==="addTask"&&<ModalAddTask onClose={closeModal} toast={toast}/>}
+    {modal?.type==="generateResponse"&&<ModalGenerateResponse onClose={closeModal} toast={toast}/>}
+  </div>;
+}
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App/>);
+</script>
+</body>
+</html>
